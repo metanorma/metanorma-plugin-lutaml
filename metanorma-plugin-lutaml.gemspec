@@ -40,8 +40,11 @@ Gem::Specification.new do |spec|
   # diagram/Liquid-drops path — lutaml/ea#234, #246). Ea::Xmi.load/load_graph
   # (lutaml/ea#86): the partial-load API this gem calls. >= 0.6.167: the
   # .qea klass-table routing resolves Ea::Qea::LazyDrops.parsed_graph
-  # (lutaml/ea#278; 0.6.166 lacks it).
-  spec.add_dependency "ea", "~> 0.6.167"
+  # (lutaml/ea#278; 0.6.166 lacks it). >= 0.6.176: the deferred-table
+  # lazy path, LRU-capped class graph and instantiate-based hydration
+  # shipped across 0.6.167-0.6.176 (#278); the floor tracks the line we
+  # test against.
+  spec.add_dependency "ea", "~> 0.6.176"
   spec.add_dependency "expressir", "~> 2.5.0"
   spec.add_dependency "isodoc", ">= 3.5.0"
   spec.add_dependency "liquid", "~> 5"
