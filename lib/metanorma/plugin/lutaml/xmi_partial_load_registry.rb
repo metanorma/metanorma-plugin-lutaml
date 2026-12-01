@@ -42,7 +42,14 @@ module Metanorma
           # token is nil when no slice was prepared, in which case the
           # macro whole-loads the source unchanged - warned about when
           # the document is engaged and the source is large.
+          #
+          # .qea sources skip the slicing machinery entirely: the parse
+          # cache resolves them through Ea::Qea::LazyDrops, whose
+          # per-class SQLite queries are the bounded-memory path. They
+          # must not reach Ea::Xmi::Slicer - its SAX index pass reads
+          # the file as XML text, and SQLite bytes carry null bytes.
           def rewrite(xmi_path, name_path)
+            return [xmi_path, name_path, nil] if qea_source?(xmi_path)
             return [xmi_path, name_path, nil] unless @registry
 
             entry = @registry[xmi_path]
@@ -52,6 +59,10 @@ module Metanorma
             return whole_load_fallback(xmi_path, name_path) unless group_key
 
             [xmi_path, bare_name(name_path), [xmi_path, group_key]]
+          end
+
+          def qea_source?(path)
+            path.to_s.downcase.end_with?(".qea")
           end
 
           # The prepared slice for a token from #rewrite.
@@ -99,6 +110,7 @@ module Metanorma
             @registry = {}
             @slices = {}
             groups.each do |path, entries|
+              next if qea_source?(path)
               next unless File.size(path) >= MIN_SOURCE_BYTES
 
               slice_groups = {}
