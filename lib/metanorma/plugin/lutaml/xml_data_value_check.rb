@@ -121,15 +121,16 @@ module Metanorma
         end
 
         def collect_sources(node)
-          node.attribute_nodes.each do |attribute|
+          node.attributes.each do |attribute|
             next if attribute.namespace&.href == XSI_NAMESPACE
 
             add_source(attribute.name, node.name, attribute.value)
           end
           return unless node.element_children.empty?
 
-          add_source(node.name, node.name, node.text, content: true)
-          @empty_elements << key_for(node.name) if node.text.strip.empty?
+          text = node.content.to_s
+          add_source(node.name, node.name, text, content: true)
+          @empty_elements << key_for(node.name) if text.strip.empty?
         end
 
         def key_for(name)
@@ -172,7 +173,8 @@ module Metanorma
           reject_lost_default(object, name, attribute, items)
           return unless boolean?(attribute)
 
-          bad = items.find { |item| !item.nil? && item != true && item != false }
+          truthy = [true, false]
+          bad = items.find { |item| !truthy.include?(item) && !item.nil? }
           return if bad.nil?
 
           raise XmlDataLoader::Error,

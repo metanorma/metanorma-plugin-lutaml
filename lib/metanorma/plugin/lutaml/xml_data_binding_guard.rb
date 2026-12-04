@@ -11,9 +11,14 @@ module Metanorma
       # only components reachable from the root may share a generated name.
       class XmlDataBindingGuard
         XSD = "http://www.w3.org/2001/XMLSchema"
-        GLOBALS = "/xs:schema/xs:complexType | /xs:schema/xs:simpleType | " \
-                  "/xs:schema/xs:element | /xs:schema/xs:attribute | " \
-                  "/xs:schema/xs:group | /xs:schema/xs:attributeGroup"
+        # Prefix-independent xpaths (a schema may declare the XSD namespace
+        # under any prefix); the XSD-namespace restriction of the former
+        # xs:* forms is applied in Ruby, where it is exact.
+        SCHEMA_CHILDREN = "/*[local-name()='schema']/*"
+        GLOBALS = "#{SCHEMA_CHILDREN}[local-name()='complexType' or " \
+                  "local-name()='simpleType' or local-name()='element' or " \
+                  "local-name()='attribute' or local-name()='group' or " \
+                  "local-name()='attributeGroup']".freeze
         TYPE_REFERENCES = %w[type base itemType memberTypes].freeze
         TYPE_KINDS = %w[complexType simpleType].freeze
         CLASS_KINDS = %i[type group].freeze
@@ -25,8 +30,8 @@ module Metanorma
         # A union of these accepts any text, so the value survives even though
         # the compiler ignores the union's anonymous members.
         TEXT_TYPES = %w[string token].freeze
-        REDEFINED = "/xs:schema/xs:redefine/xs:group | " \
-                    "/xs:schema/xs:redefine/xs:attributeGroup"
+        REDEFINED = "/*[local-name()='schema']/*[local-name()='redefine']/*" \
+                    "[local-name()='group' or local-name()='attributeGroup']"
         NAMESPACE_DROPPED = %w[element attribute attributeGroup complexType
                                simpleType complexContent simpleContent
                                extension sequence group].freeze
@@ -40,6 +45,11 @@ module Metanorma
           @documents = documents
           @declaration = declaration
           @namespace = namespace
+          # moxml documents carry no URL; the loader's schema wrappers
+          # do. The lookup keys on the root element, whose wrapper is
+          # stable where a node's +document+ wrapper is minted afresh.
+          @urls = {}
+          @urls = documents.to_h { |document, _| [document.root, document.url] }
           @index = build_index
           @reachable = reachable_keys
         end
@@ -64,17 +74,18 @@ module Metanorma
         def prune
           kept = reachable_nodes.to_set { |node, _| location(node) }
           removed = @documents.flat_map do |document, _|
-            document.xpath(GLOBALS, "xs" => XSD).reject do |node|
+            document.xpath(GLOBALS).reject do |node|
               kept.include?(location(node))
             end
           end
-          removed.each(&:unlink)
+          removed.each(&:remove)
           removed.any?
         end
 
-        # The namespace a prefix (nil for none) names where +node+ is.
+        # The namespace a prefix (nil for none) names where +node+ is: the
+        # in-scope declarations, inherited ones included.
         def self.declared_namespace(node, prefix)
-          node.namespaces[prefix ? "xmlns:#{prefix}" : "xmlns"]
+          node.in_scope_namespaces.find { |space| space.prefix == prefix }&.href
         end
 
         def self.class_key(name)
@@ -85,12 +96,12 @@ module Metanorma
         private
 
         def location(node)
-          [node.document.url, node.path]
+          [@urls[node.document.root], node.path]
         end
 
         def build_index
           @documents.each_with_object({}) do |(document, namespace), index|
-            document.xpath(GLOBALS, "xs" => XSD).each do |node|
+            document.xpath(GLOBALS).each do |node|
               kind = TYPE_KINDS.include?(node.name) ? :type : node.name.to_sym
               (index[[kind, namespace, node["name"]]] ||= []) <<
                 [node, namespace]
@@ -120,7 +131,7 @@ module Metanorma
         end
 
         def references(node, owner)
-          node.xpath("descendant-or-self::xs:*", "xs" => XSD).flat_map do |item|
+          schema_elements(node, "descendant-or-self").flat_map do |item|
             keys = TYPE_REFERENCES.flat_map { |name| item[name].to_s.split }
               .map { |reference| reference_key(item, :type, reference, owner) }
             next keys unless item["ref"]
@@ -192,25 +203,26 @@ module Metanorma
               next unless prefix
 
               [self.class.class_key("#{prefix}_#{node['name']}"),
-               [owner, child.canonicalize]]
+               [owner, child.to_xml]]
             end
           end
         end
 
         def each_reachable(*names)
-          path = names.map do |name|
-            "descendant-or-self::xs:#{name}[not(ancestor::xs:annotation)]"
-          end.join("|")
+          locals = names.map { |name| "local-name()='#{name}'" }.join(" or ")
+          path = "descendant-or-self::*[(#{locals}) and " \
+                 "not(ancestor::*[local-name()='annotation'])]"
           roots = [[@declaration, @namespace], *reachable_nodes].uniq
           roots.flat_map do |node, owner|
-            node.xpath(path, "xs" => XSD).map { |item| [item, owner] }
+            node.xpath(path).map { |item| [item, owner] }
           end
         end
 
         def reject_untyped_elements
           untyped = each_reachable("element").map(&:first).find do |node|
             !node["type"] && !node["ref"] &&
-              node.xpath("xs:complexType | xs:simpleType", "xs" => XSD).empty?
+              node.xpath("*[local-name()='complexType' or " \
+                         "local-name()='simpleType']").empty?
           end
           return unless untyped
 
@@ -246,9 +258,9 @@ module Metanorma
         def reject_declared_namespaces
           reachable_nodes.map(&:first).uniq.each do |node|
             axis = node == @declaration ? "descendant" : "descendant-or-self"
-            dropped = node.xpath("#{axis}::xs:*[not(ancestor-or-self::" \
-                                 "xs:annotation)]", "xs" => XSD)
-              .find { |item| namespace_dropped?(item) }
+            predicate = "[not(ancestor-or-self::*[local-name()='annotation'])]"
+            dropped = schema_elements(node, axis, predicate)
+                             .find { |item| namespace_dropped?(item) }
             raise_dropped(dropped) if dropped
           end
         end
@@ -290,11 +302,12 @@ module Metanorma
         end
 
         def derivation_carries_attributes?(type, owner, seen)
-          derivation = type.at_xpath("xs:simpleContent/*", "xs" => XSD)
+          derivation = type.at_xpath("*[local-name()='simpleContent']/*")
           return false unless derivation
 
-          derivation.xpath("xs:attribute | xs:attributeGroup | " \
-                           "xs:anyAttribute", "xs" => XSD).any? ||
+          derivation.xpath("*[local-name()='attribute' or " \
+                           "local-name()='attributeGroup' or " \
+                           "local-name()='anyAttribute']").any? ||
             attributes_below?(reference_key(derivation, :type,
                                             derivation["base"], owner), seen)
         end
@@ -311,7 +324,7 @@ module Metanorma
         # is kept only when a named member already accepts any text.
         def reject_anonymous_unions
           each_reachable("union").each do |union, owner|
-            next if union.xpath("xs:simpleType", "xs" => XSD).empty?
+            next if union.xpath("*[local-name()='simpleType']").empty?
             next if text_member?(union, owner)
 
             raise XmlDataLoader::Error,
@@ -330,7 +343,7 @@ module Metanorma
         # members never reach the model.
         def reject_redefined_groups
           @documents.each do |document, namespace|
-            document.xpath(REDEFINED, "xs" => XSD).each do |node|
+            document.xpath(REDEFINED).each do |node|
               key = [node.name.to_sym, namespace, node["name"]]
               next unless @referenced[key]
 
@@ -344,7 +357,7 @@ module Metanorma
         # An attribute named content takes the slot the value is bound to.
         def reject_content_attributes
           each_reachable("complexType").each do |type, owner|
-            next unless type.at_xpath("xs:simpleContent", "xs" => XSD)
+            next unless type.at_xpath("*[local-name()='simpleContent']")
 
             clash = collect_members(type, owner, {}).find do |kind, _, name, _|
               kind == "attribute" && snake(name) == "content"
@@ -405,8 +418,8 @@ module Metanorma
         # Repeats of one declaration share a type, so they stay one member.
         # A local and a global of one name do not, and must not merge.
         def declared_type(node)
-          node["type"] || node.xpath("xs:complexType | xs:simpleType",
-                                     "xs" => XSD).map(&:canonicalize).join
+          inline = "*[local-name()='complexType' or local-name()='simpleType']"
+          node["type"] || node.xpath(inline).map(&:to_xml).join
         end
 
         def inherited_members(node, owner, seen)
@@ -421,6 +434,14 @@ module Metanorma
           @index.fetch(key, []).flat_map do |target, target_owner|
             collect_members(target, target_owner, seen)
           end
+        end
+
+        # The elements of the XSD namespace along +axis+ of +node+ (a
+        # chameleon include's content is in no namespace and is not
+        # offered). +predicate+ narrows the axis in xpath.
+        def schema_elements(node, axis, predicate = "")
+          node.xpath("#{axis}::*#{predicate}")
+            .select { |item| item.namespace&.href == XSD }
         end
       end
     end

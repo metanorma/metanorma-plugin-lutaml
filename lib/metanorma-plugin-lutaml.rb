@@ -80,7 +80,11 @@ module Metanorma
                "metanorma/plugin/lutaml/xmi_partial_load_registry"
       autoload :SourceExtractor, "metanorma/plugin/lutaml/source_extractor"
       autoload :Utils, "metanorma/plugin/lutaml/utils"
+      autoload :XmlDataBindingGuard,
+               "metanorma/plugin/lutaml/xml_data_binding_guard"
       autoload :XmlDataLoader, "metanorma/plugin/lutaml/xml_data_loader"
+      autoload :XmlDataValueCheck,
+               "metanorma/plugin/lutaml/xml_data_value_check"
       autoload :XmlDataView, "metanorma/plugin/lutaml/xml_data_view"
       autoload :Yaml2TextPreprocessor,
                "metanorma/plugin/lutaml/yaml2_text_preprocessor"

@@ -150,7 +150,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataValueCheck do
 
     it "reports a source whose name has no bound value at all" do
       check = described_class.new(
-        Nokogiri::XML(%(<Root><v>1</v><lost>2</lost></Root>)),
+        Moxml.parse(%(<Root><v>1</v><lost>2</lost></Root>)),
       )
       model = Class.new(Lutaml::Model::Serializable) do
         attribute :v, :string

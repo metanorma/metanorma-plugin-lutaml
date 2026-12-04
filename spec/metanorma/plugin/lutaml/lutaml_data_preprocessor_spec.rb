@@ -191,8 +191,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlDataPreprocessor do
       output = convert_to_xml(xml_input)
       expect(output).to include("Feature 1: Depth area", "Values: Shallow Deep",
                                 "Feature 2: Coastline", "Values: Natural")
-      expect(Nokogiri::XML(output).xpath("//*[local-name()='clause']")
-        .map { |clause| clause.at("title")&.text })
+      expect(Moxml.parse(output).xpath("//*[local-name()='clause']")
+        .map { |clause| clause.at_xpath("*[local-name()='title']")&.text })
         .to include("Feature 1: Depth area", "Feature 2: Coastline")
     end
 
@@ -353,19 +353,19 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlDataPreprocessor do
         .to raise_error(/absent.xml|Unable to load/)
     end
 
-    it "derives under a metanorma-style adapter pin and leaves the pin" do
-      # metanorma pins lutaml-model's process-wide XML adapter to
-      # :nokogiri at require time; the derivation runs scoped to moxml
-      # through Config.with_adapter and the pin survives the macro.
+    it "derives under a host adapter pin and leaves the pin" do
+      # metanorma hosts pin lutaml-model's process-wide XML adapter at
+      # require time; the derivation runs scoped to moxml through
+      # Config.with_adapter and the pin survives the macro.
       ::Lutaml::Model::Config.configure do |config|
-        config.xml_adapter_type = :nokogiri
+        config.xml_adapter_type = :ox
       end
 
       output = convert_to_xml(xsd_input)
       expect(output).to include("W1: Gear (3.5) [metal heavy ]")
 
       expect(::Lutaml::Model::Config.xml_adapter_type.to_s)
-        .to eq("nokogiri")
+        .to eq("ox")
     end
   end
 

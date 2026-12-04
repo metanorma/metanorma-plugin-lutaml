@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
+require "delegate"
 require "lutaml/model"
 require "lutaml/xml"
-require "nokogiri"
+require "moxml"
 require "securerandom"
 require "uri"
 require "tmpdir"
-require_relative "xml_data_binding_guard"
-require_relative "xml_data_value_check"
-require_relative "xml_data_view"
 
 module Metanorma
   module Plugin
@@ -17,17 +15,39 @@ module Metanorma
       class XmlDataLoader
         class Error < StandardError; end
 
+        # A parsed schema document together with the URL it was read
+        # from: schemaLocation resolution and the private-schema copies
+        # key on it. moxml documents carry no base URL, so the pair
+        # travels as one delegating object.
+        class SchemaDocument < SimpleDelegator
+          attr_reader :url
+
+          def initialize(document, url)
+            super(document)
+            @url = url
+          end
+        end
+
+        MOXML_CONTEXT = Moxml.new(:leptris)
+
         XSD_NAMESPACE = XmlDataBindingGuard::XSD
-        REFERENCES = "/xs:schema/xs:import | /xs:schema/xs:include"
-        GLOBAL_TYPES = "/xs:schema/xs:complexType | /xs:schema/xs:simpleType"
+        # Prefix-independent xpaths: schemas declare the XSD namespace
+        # under any prefix (xs:, xsd:), and moxml's xpath resolves
+        # local names reliably where prefix mappings do not.
+        REFERENCES = "/*[local-name()='schema']/*" \
+                     "[local-name()='import' or local-name()='include']"
+        GLOBAL_TYPES = "/*[local-name()='schema']/*" \
+                       "[local-name()='complexType' or " \
+                       "local-name()='simpleType']"
         PRESERVED_ATTRIBUTE_NAMESPACES = [
           XmlDataValueCheck::XSI_NAMESPACE,
           "http://www.w3.org/XML/1998/namespace",
         ].freeze
         XSI_NAMESPACE = XmlDataValueCheck::XSI_NAMESPACE
-        OPEN_CONTENT = "//xs:any | //xs:anyAttribute | " \
-                       "//xs:element[@substitutionGroup] | " \
-                       "//xs:*[@mixed='true' or @mixed='1']"
+        OPEN_CONTENT = "//*[local-name()='any' or " \
+                       "local-name()='anyAttribute' or " \
+                       "(local-name()='element' and @substitutionGroup) " \
+                       "or @mixed='true' or @mixed='1']"
         TYPE_REFERENCES = XmlDataBindingGuard::TYPE_REFERENCES
         RENAMED_TYPE_PREFIX = "XmlDataType"
         COMPILER_MUTEX = Mutex.new
@@ -44,9 +64,8 @@ module Metanorma
         private
 
         def load_files(definition_path, instances_path, location)
-          schema = read_xml(definition_path, location: location)
-          instance = read_xml(instances_path)
-          validate_schema(schema, instance)
+          schema = read_schema(definition_path, location: location)
+          instance = read_instance(instances_path)
           documents = schema_documents(schema)
           declaration = root_declaration(documents, instance.root) ||
             raise(Error, "No XSD declaration for #{instance.root.name}")
@@ -56,7 +75,8 @@ module Metanorma
 
           Dir.mktmpdir("lutaml-xml-data") do |directory|
             renamed = private_schemas(documents, guard, directory)
-            source, base = compile_source(schema, instance, declaration)
+            source, base = compile_source(schema, instance, declaration,
+                                          documents)
             base = renamed || base || location || File.dirname(definition_path)
             COMPILER_MUTEX.synchronize do
               with_group_classes(documents) do
@@ -129,31 +149,39 @@ module Metanorma
 
         # A root from an imported namespace compiles from its own document,
         # because the compiler resolves equal type names by local name.
-        def compile_source(schema, instance, declaration)
+        # The declaration's document is the raw moxml node owner; the
+        # schema wrapper carrying its URL is looked up by identity.
+        def compile_source(schema, instance, declaration, documents)
           root_namespace = instance.root.namespace&.href.to_s
           target_namespace = schema.root["targetNamespace"].to_s
           return [schema, nil] if root_namespace == target_namespace
 
-          document = declaration.document
+          document = documents.find do |parsed, _|
+            parsed == declaration.document
+          end&.first || schema
           [document, File.dirname(document.url)]
         end
 
-        def read_xml(path, location: nil)
+        # Parses a schema, remembering the URL its relative
+        # schemaLocations resolve against (moxml documents carry no
+        # base URL). A location names the directory the file was
+        # resolved from.
+        def read_schema(path, location: nil)
           base = if location
                    File.join(File.expand_path(location),
                              File.basename(path))
                  else
                    path
                  end
-          Nokogiri::XML(File.read(path), base) { |config| config.strict.nonet }
+          SchemaDocument.new(parse_xml(path), File.expand_path(base))
         end
 
-        def validate_schema(schema, instance)
-          validator = Nokogiri::XML::Schema.from_document(schema)
-          errors = validator.validate(instance)
-          return if errors.empty?
+        def read_instance(path)
+          parse_xml(path)
+        end
 
-          raise Error, errors.map(&:message).join("; ")
+        def parse_xml(path)
+          MOXML_CONTEXT.parse(File.read(path, encoding: "UTF-8"))
         end
 
         # This lookup binds the expanded element name, independently of the
@@ -162,8 +190,9 @@ module Metanorma
           documents.each do |document, namespace|
             next unless namespace == root.namespace&.href.to_s
 
-            elements = document.xpath("/xs:schema/xs:element",
-                                      "xs" => XSD_NAMESPACE)
+            elements = document.xpath(
+              "/*[local-name()='schema']/*[local-name()='element']",
+            )
             declaration = elements.find do |element|
               element["name"] == root.name
             end
@@ -179,14 +208,11 @@ module Metanorma
           return [] if visited[[schema.url, namespace]]
 
           visited[[schema.url, namespace]] = true
-          references = schema.xpath(
-            "/xs:schema/xs:import | /xs:schema/xs:include",
-            "xs" => XSD_NAMESPACE,
-          )
+          references = schema.xpath(REFERENCES)
           [[schema, namespace]] + references.flat_map do |reference|
             next [] unless reference["schemaLocation"]
 
-            document = read_xml(reference_path(reference, schema))
+            document = read_schema(reference_path(reference, schema))
             schema_documents(
               document, effective_namespace(reference, document, namespace),
               visited
@@ -204,7 +230,7 @@ module Metanorma
 
         def encoded_location?(documents)
           documents.any? do |document, _|
-            document.xpath(REFERENCES, "xs" => XSD_NAMESPACE).any? do |node|
+            document.xpath(REFERENCES).any? do |node|
               node["schemaLocation"]&.include?("%")
             end
           end
@@ -227,7 +253,7 @@ module Metanorma
         # would succeed while silently dropping it.
         def reject_open_content(documents)
           document, = documents.find do |parsed, _|
-            parsed.at_xpath(OPEN_CONTENT, "xs" => XSD_NAMESPACE)
+            parsed.at_xpath(OPEN_CONTENT)
           end
           return unless document
 
@@ -237,17 +263,24 @@ module Metanorma
         end
 
         # Hydration follows the declared type, so a derived type's content
-        # would be dropped.
+        # would be dropped. The attribute's namespace decides: a schema
+        # may declare its own `type` attribute unrelated to xsi.
         def reject_dynamic_types(instance)
-          node = instance.at_xpath("//@xsi:type", "xsi" => XSI_NAMESPACE)
-          return unless node
+          typed = instance.xpath("//*[@*[local-name()='type']]")
+          element = typed.find do |node|
+            node.attributes.any? do |attribute|
+              attribute.name == "type" &&
+                attribute.namespace&.href == XSI_NAMESPACE
+            end
+          end
+          return unless element
 
-          raise Error, "Element #{node.parent.name} uses xsi:type, " \
+          raise Error, "Element #{element.name} uses xsi:type, " \
                        "which cannot bind"
         end
 
         def global_types(document)
-          document.xpath(GLOBAL_TYPES, "xs" => XSD_NAMESPACE)
+          document.xpath(GLOBAL_TYPES)
         end
 
         # The compiler gives a schema type named like a built-in (Date) the
@@ -297,7 +330,8 @@ module Metanorma
 
         def group_names(documents)
           documents.flat_map do |document, _|
-            document.xpath("/xs:schema/xs:group", "xs" => XSD_NAMESPACE)
+            document
+              .xpath("/*[local-name()='schema']/*[local-name()='group']")
               .map { |group| group["name"] }
           end
         end
@@ -324,13 +358,15 @@ module Metanorma
         end
 
         def rename_types(document, shadowing)
-          document.xpath("#{GLOBAL_TYPES} | /xs:schema/xs:group",
-                         "xs" => XSD_NAMESPACE).each do |type|
+          groups = "/*[local-name()='schema']/*[local-name()='group']"
+          document.xpath("#{GLOBAL_TYPES} | #{groups}").each do |type|
             next unless shadowing.key?(type["name"])
 
             type["name"] = shadowing.fetch(type["name"])
           end
-          document.xpath("//xs:*", "xs" => XSD_NAMESPACE).each do |node|
+          document.xpath("//*").each do |node|
+            next unless node.namespace&.href == XSD_NAMESPACE
+
             rename_references(node, shadowing)
           end
         end
@@ -360,8 +396,7 @@ module Metanorma
         end
 
         def relocate_references(document, files)
-          document.xpath("/xs:schema/xs:import | /xs:schema/xs:include",
-                         "xs" => XSD_NAMESPACE).each do |reference|
+          document.xpath(REFERENCES).each do |reference|
             next unless reference["schemaLocation"]
 
             reference["schemaLocation"] =
@@ -402,12 +437,36 @@ module Metanorma
           end
 
           expose_to_liquid(module_name)
-          # The complete XSD was validated before compilation. Generated-model
-          # recursive validation does not preserve private register contexts.
+          # Hydrating through the compiled model is the validation: the
+          # derived mappings carry the schema's element structure, required
+          # cardinality and enumerations, and from_xml raises on content
+          # the schema does not allow. Generated-model recursive validation
+          # does not preserve private register contexts, so the parse runs
+          # against the private register.
           model = klass.from_xml(single_namespace_xml(instance),
                                  register: register_id)
+          validate_model(model, register_id)
           XmlDataValueCheck.new(instance, register: register_id).check(model)
           model
+        end
+
+        # The compiled model carries the schema's element structure,
+        # required cardinality, required attributes and enumeration
+        # facets; validating the hydrated root against it replaces the
+        # schema validator (no libxml2 under the moxml stack). Nested
+        # models validate through the framework's zero-arity recursion,
+        # which reads the default register, so the private register is
+        # the default for the duration (the caller holds the compiler
+        # mutex).
+        def validate_model(model, register_id)
+          previous = ::Lutaml::Model::Config.default_register
+          ::Lutaml::Model::Config.default_register = register_id
+          errors = model.validate(register: register_id)
+          return if errors.empty?
+
+          raise Error, errors.map(&:message).join("; ")
+        ensure
+          ::Lutaml::Model::Config.default_register = previous
         end
 
         def expose_to_liquid(module_name)
@@ -418,31 +477,76 @@ module Metanorma
         end
 
         # Compiled mappings carry one namespace, so validated elements from
-        # imported namespaces move onto the root's before hydration.
+        # imported namespaces move onto the root's before hydration. The
+        # leptris adapter cannot rebind an element's namespace in place,
+        # so the instance is rebuilt under the root's prefix. Rebuilding
+        # also flattens text: a comment, processing instruction or CDATA
+        # section splits an element's text into nodes, and the binding
+        # keeps none of them.
         def single_namespace_xml(instance)
-          copy = instance.dup
-          flatten_text(copy)
-          namespace = copy.root.namespace
-          copy.xpath("//*").each do |node|
-            reject_unmappable(node, namespace)
-            node.namespace = namespace if node.namespace
-          end
-          copy.to_xml
+          root = instance.root
+          namespace = root.namespace
+          reject_unmappable_tree(instance, namespace)
+
+          rebuilt = MOXML_CONTEXT.create_document
+          rebuilt.root = rebuild_element(rebuilt, root, namespace)
+          declare_namespaces(rebuilt.root, instance)
+          rebuilt.to_xml
         end
 
-        # A comment, processing instruction or CDATA section splits an
-        # element's text into nodes, and the binding keeps none of them.
-        # Serialising the copy joins the adjacent text.
-        def flatten_text(copy)
-          copy.xpath("//comment() | //processing-instruction()").each(&:remove)
-          copy.xpath("//text()").select(&:cdata?).each do |node|
-            node.replace(Nokogiri::XML::Text.new(node.content, copy))
+        def reject_unmappable_tree(instance, namespace)
+          instance.xpath("//*").each do |node|
+            reject_unmappable(node, namespace)
           end
+        end
+
+        def rebuild_element(document, node, namespace)
+          prefix = namespace&.prefix
+          name = prefix ? "#{prefix}:#{node.name}" : node.name
+          element = document.create_element(name)
+          copy_attributes(element, node)
+          copy_children(document, element, node, namespace)
+          element
+        end
+
+        def copy_attributes(element, node)
+          node.attributes.each do |attribute|
+            name = attribute.qualified_name
+            name = attribute.name if name.nil? || name.empty?
+            element[name] = attribute.value
+          end
+        end
+
+        def copy_children(document, element, node, namespace)
+          node.children.each do |child|
+            if child.element?
+              element.add_child(rebuild_element(document, child, namespace))
+            elsif child.text? || child.cdata?
+              element.add_child(document.create_text(child.content))
+            end
+          end
+        end
+
+        # Every namespace the instance declares, so prefixed attributes
+        # (xsi:type, xml:lang) keep their bindings on the rebuilt tree.
+        def declare_namespaces(root, instance)
+          namespace_declarations(instance).each do |prefix, href|
+            root.add_namespace(prefix, href)
+          end
+        end
+
+        def namespace_declarations(instance)
+          declarations = instance.xpath("//*").flat_map do |node|
+            node.namespace_definitions.map do |definition|
+              [definition.prefix, definition.href]
+            end
+          end
+          declarations.uniq.reject { |prefix, _| prefix.nil? }
         end
 
         def reject_unmappable(node, namespace)
           reject_mixed_children(node)
-          attribute = node.attribute_nodes.find do |item|
+          attribute = node.attributes.find do |item|
             foreign_attribute?(item, namespace)
           end
           return unless attribute

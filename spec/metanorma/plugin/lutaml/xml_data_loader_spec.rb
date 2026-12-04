@@ -57,7 +57,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
     temporary_xml.flush
     expect do
       loader.load(temporary_schema.path, temporary_xml.path, location: fixtures)
-    end.to raise_error(described_class::Error, /enumeration.*bogus/m)
+    end.to raise_error(described_class::Error, /bogus.*invalid.*active/m)
   end
 
   it "resolves an anonymous root with an equivalent default namespace" do
@@ -92,11 +92,11 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
                       /#{Regexp.escape(schema)}.*bogus/m)
   end
 
-  it "enforces required attributes independently of model validation" do
+  it "enforces required attributes" do
     temporary_xml.write(source.sub(' category="navigation"', ""))
     temporary_xml.flush
     expect { loader.load(schema, temporary_xml.path) }
-      .to raise_error(described_class::Error, /category.*required/m)
+      .to raise_error(described_class::Error, /required.*category/i)
   end
 
   it "enforces maximum collection cardinality" do
@@ -105,21 +105,21 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
                                    "#{detail * 2}</fc:Catalog>"))
     temporary_xml.flush
     expect { loader.load(schema, temporary_xml.path) }
-      .to raise_error(described_class::Error, /detail.*not expected/m)
+      .to raise_error(described_class::Error, /detail.*expected to appear/m)
   end
 
   it "enforces minimum collection cardinality" do
     temporary_xml.write(source.gsub(%r{<fc:entry>.*?</fc:entry>}, ""))
     temporary_xml.flush
     expect { loader.load(schema, temporary_xml.path) }
-      .to raise_error(described_class::Error, /Expected is.*entry/)
+      .to raise_error(described_class::Error, /entry.*never appeared/)
   end
 
   it "rejects an undeclared root QName" do
     temporary_xml.write(source.gsub("urn:fc", "urn:wrong"))
     temporary_xml.flush
     expect { loader.load(schema, temporary_xml.path) }
-      .to raise_error(described_class::Error, /No matching global declaration/)
+      .to raise_error(described_class::Error, /No XSD declaration/)
   end
 
   it "reports malformed XML and both paths" do
@@ -127,7 +127,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
     temporary_xml.flush
     expect { loader.load(schema, temporary_xml.path) }
       .to raise_error(described_class::Error,
-                      /Premature/m) do |error|
+                      /malformed/im) do |error|
         expect(error.message).to include(temporary_xml.path, schema)
       end
   end
@@ -136,7 +136,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
     temporary_xml.write("<xs:schema>")
     temporary_xml.flush
     expect { loader.load(temporary_xml.path, xml) }
-      .to raise_error(described_class::Error, /XML data.*XSD.*schema/m)
+      .to raise_error(described_class::Error, /XML data.*XSD.*malformed/im)
   end
 
   it "reports missing files" do
