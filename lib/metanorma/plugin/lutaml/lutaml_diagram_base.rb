@@ -3,17 +3,19 @@
 require "liquid"
 require "asciidoctor"
 require "asciidoctor/reader"
-require "lutaml"
 require "lutaml/uml"
-require "lutaml/formatter"
-require "metanorma/plugin/lutaml/utils"
+require "lutaml/lml"
+# lutaml 0.11.x split the Graphviz formatter out into the lutaml-graphviz
+# gem; requiring it registers Lutaml::Formatter::Graphviz back into
+# Lutaml::Formatter.all.
+require "lutaml/graphviz"
 
 module Metanorma
   module Plugin
     module Lutaml
       module LutamlDiagramBase
         def process(parent, reader, attrs)
-          uml_document = ::Lutaml::Uml::Parsers::Dsl
+          uml_document = ::Lutaml::Lml
             .parse(lutaml_file(parent.document, reader))
           filename = generate_file(parent, reader, uml_document)
           through_attrs = generate_attrs(attrs)
@@ -33,7 +35,7 @@ module Metanorma
         def abort(parent, reader, attrs, msg)
           warn(msg)
           attrs["language"] = "lutaml"
-          source = reader.respond_to?(:source) ? reader.source : reader
+          source = reader.is_a?(::Asciidoctor::Reader) ? reader.source : reader
           create_listing_block(
             parent,
             source,
@@ -42,7 +44,7 @@ module Metanorma
         end
 
         # if no :imagesdir: leave image file in lutaml
-        def generate_file(parent, _reader, uml_document)
+        def generate_file(parent, _reader, uml_document) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
           formatter = ::Lutaml::Formatter::Graphviz.new
           formatter.type = :png
 

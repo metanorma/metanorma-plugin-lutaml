@@ -34,29 +34,42 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
             <<~TEXT
               #{BLANK_HDR}<sections>
                 <clause id="_" unnumbered="true" inline-header="false" obligation="normative">
-                <title>Activity_method_assignment_arm</title>
+                <title id="_">Activity_method_assignment_arm</title>
                 <sourcecode id="_" unnumbered="true">
                 <body>SCHEMA Activity_method_assignment_arm;
 
-                USE FROM Activity_method_arm;
+              USE FROM Activity_method_arm; -- ISO/TS 10303-1049
 
-                TYPE activity_method_item = EXTENSIBLE GENERIC_ENTITY SELECT;
-                END_TYPE;
+              TYPE activity_method_item = EXTENSIBLE GENERIC_ENTITY SELECT;
+              END_TYPE;
 
-                ENTITY Activity_method_relationship;
-                  name : STRING;
-                  description : OPTIONAL STRING;
-                  relating_method : Activity_method;
-                  related_method : Activity_method;
-                END_ENTITY;
+              ENTITY Activity_method_relationship;
+                name : STRING;
+                description : OPTIONAL STRING;
+                relating_method : Activity_method;
+                related_method : Activity_method;
+              END_ENTITY;
 
-                ENTITY Applied_activity_method_assignment;
-                  assigned_activity_method : Activity_method;
-                  items : SET [1:?] OF activity_method_item;
-                  role : STRING;
-                END_ENTITY;
+              ENTITY Applied_activity_method_assignment;
+                assigned_activity_method : Activity_method;
+                items : SET [1:?] OF activity_method_item;
+                role : STRING;
+              END_ENTITY;
 
-                END_SCHEMA;</body>
+
+              (*"Activity_method_assignment_arm"
+              Mine text
+
+              [.svgmap]
+              ====
+              image::measure_schemaexpg5.svg[]
+
+              * &lt;&lt;express:measure_schema,measure_schema&gt;&gt;; 1
+              * &lt;&lt;express:measure_schemaexpg4,measure_schemaexpg4&gt;&gt;; 2
+              * &lt;&lt;express:measure_schema,measure_schema&gt;&gt;; 3
+              ====
+              *)
+              END_SCHEMA; -- Activity_method_assignment_arm</body>
                   </sourcecode>
                 </clause>
               </sections>
@@ -65,8 +78,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
           end
 
           it "correctly renders input" do
-            expect(xml_string_content(metanorma_process(input)))
-              .to(be_equivalent_to(output))
+            expect(xml_string_content(metanorma_convert(input)))
+              .to(be_xml_equivalent_to(output))
           end
         end
 
@@ -99,16 +112,16 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
 
           let(:output) do
             <<~TEXT
-                 #{BLANK_HDR}<sections>
-                   <clause id="_" unnumbered="true" type="express" inline-header="false" obligation="normative">
-                       <title>
-                          <bookmark id="_"/>
-                          [[.types]][[.activity_method_item]][[.entities]][[.Activity_method_relationship]][[.Applied_activity_method_assignment]]
-                       </title>
-                       <sourcecode id="_" unnumbered="true">
-                       <body>SCHEMA Activity_method_assignment_arm;
+              #{BLANK_HDR}<sections>
+                        <clause id="_" unnumbered="true" type="express" inline-header="false" obligation="normative">
+                            <title id="_">
+                               <bookmark id="_" anchor="_funds"/>
+                               [[.types]][[.activity_method_item]][[.entities]][[.Activity_method_relationship]][[.Applied_activity_method_assignment]]
+                            </title>
+                            <sourcecode id="_" unnumbered="true">
+                            <body>SCHEMA Activity_method_assignment_arm;
 
-              USE FROM Activity_method_arm;
+              USE FROM Activity_method_arm; -- ISO/TS 10303-1049
 
               TYPE activity_method_item = EXTENSIBLE GENERIC_ENTITY SELECT;
               END_TYPE;
@@ -126,20 +139,33 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
                 role : STRING;
               END_ENTITY;
 
-              END_SCHEMA;</body>
-                      </sourcecode>
-                    </clause>
-                 </sections>
-                 </metanorma>
+
+              (*"Activity_method_assignment_arm"
+              Mine text
+
+              [.svgmap]
+              ====
+              image::measure_schemaexpg5.svg[]
+
+              * &lt;&lt;express:measure_schema,measure_schema&gt;&gt;; 1
+              * &lt;&lt;express:measure_schemaexpg4,measure_schemaexpg4&gt;&gt;; 2
+              * &lt;&lt;express:measure_schema,measure_schema&gt;&gt;; 3
+              ====
+              *)
+              END_SCHEMA; -- Activity_method_assignment_arm</body>
+                           </sourcecode>
+                         </clause>
+                      </sections>
+                      </metanorma>
             TEXT
           end
 
           def bookmark(anchor)
-            a = anchor.gsub(/\}\}/, ' | replace: "\", "-"}}')
+            a = anchor.gsub("}}", ' | replace: "\", "-"}}')
             "[[#{@id}.#{a}]]"
           end
 
-          def schema_anchors
+          def schema_anchors # rubocop:disable Metrics/AbcSize
             <<~HEREDOC
               // _fund_cons.liquid
               [[#{@id}_funds]]
@@ -216,8 +242,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
           end
 
           it "correctly renders input" do
-            expect(xml_string_content(metanorma_process(input)))
-              .to(be_equivalent_to(output))
+            expect(xml_string_content(metanorma_convert(input)))
+              .to(be_xml_equivalent_to(output))
           end
         end
 
@@ -233,8 +259,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
 
               [lutaml_express_liquid,express_index,context,config_yaml=#{fixtures_path('lutaml_exp_arm_svgmap_index.yaml')}]
               ----
-              {% assign selected = context.schemas | where: "selected" %}
-              {% for schema in selected %}
+              {% for schema in ordered_schemas %}
 
               [%unnumbered]
               == {{ schema.id }}
@@ -253,29 +278,42 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
             <<~TEXT
               #{BLANK_HDR}<sections>
                 <clause id="_" unnumbered="true" inline-header="false" obligation="normative">
-                <title>Activity_method_assignment_arm</title>
+                <title id="_">Activity_method_assignment_arm</title>
                 <sourcecode id="_" unnumbered="true">
                 <body>SCHEMA Activity_method_assignment_arm;
 
-                USE FROM Activity_method_arm;
+              USE FROM Activity_method_arm; -- ISO/TS 10303-1049
 
-                TYPE activity_method_item = EXTENSIBLE GENERIC_ENTITY SELECT;
-                END_TYPE;
+              TYPE activity_method_item = EXTENSIBLE GENERIC_ENTITY SELECT;
+              END_TYPE;
 
-                ENTITY Activity_method_relationship;
-                  name : STRING;
-                  description : OPTIONAL STRING;
-                  relating_method : Activity_method;
-                  related_method : Activity_method;
-                END_ENTITY;
+              ENTITY Activity_method_relationship;
+                name : STRING;
+                description : OPTIONAL STRING;
+                relating_method : Activity_method;
+                related_method : Activity_method;
+              END_ENTITY;
 
-                ENTITY Applied_activity_method_assignment;
-                  assigned_activity_method : Activity_method;
-                  items : SET [1:?] OF activity_method_item;
-                  role : STRING;
-                END_ENTITY;
+              ENTITY Applied_activity_method_assignment;
+                assigned_activity_method : Activity_method;
+                items : SET [1:?] OF activity_method_item;
+                role : STRING;
+              END_ENTITY;
 
-                END_SCHEMA;</body>
+
+              (*"Activity_method_assignment_arm"
+              Mine text
+
+              [.svgmap]
+              ====
+              image::measure_schemaexpg5.svg[]
+
+              * &lt;&lt;express:measure_schema,measure_schema&gt;&gt;; 1
+              * &lt;&lt;express:measure_schemaexpg4,measure_schemaexpg4&gt;&gt;; 2
+              * &lt;&lt;express:measure_schema,measure_schema&gt;&gt;; 3
+              ====
+              *)
+              END_SCHEMA; -- Activity_method_assignment_arm</body>
                   </sourcecode>
                 </clause>
               </sections>
@@ -284,8 +322,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
           end
 
           it "correctly renders input" do
-            expect(xml_string_content(metanorma_process(input)))
-              .to(be_equivalent_to(output))
+            expect(xml_string_content(metanorma_convert(input)))
+              .to(be_xml_equivalent_to(output))
           end
         end
 
@@ -334,48 +372,48 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
               #{BLANK_HDR}
                 <sections>
                   <clause id="_" inline-header="false" obligation="normative">
-                    <title>annotated_3d_model_data_quality_criteria_schema</title>
+                    <title id="_">annotated_3d_model_data_quality_criteria_schema</title>
                     <p id="_">Mine text</p>
-                    <svgmap>
+                    <svgmap id="_">
                       <figure id="_">
-                        <image src="#{File.expand_path(fixtures_path('measure_schemaexpg5.svg'))}" mimetype="image/svg+xml"  id="_" height="auto" width="auto"/>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>
                       </figure>
                       <target href="1">
-                        <eref style="short" bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
+                        <eref  bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
                       </target>
                       <target href="2">
-                        <eref style="short" bibitemid="express_measure_schemaexpg4" citeas=""><display-text>measure_schemaexpg4</display-text></eref>
+                        <eref  bibitemid="express_measure_schemaexpg4" citeas=""><display-text>measure_schemaexpg4</display-text></eref>
                       </target>
                       <target href="3">
-                        <eref style="short" bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
+                        <eref  bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
                       </target>
                     </svgmap>
                   </clause>
                   <clause id="_" inline-header="false" obligation="normative">
-                    <title>annotated_3d_model_data_quality_criteria_schema</title>
+                    <title id="_">annotated_3d_model_data_quality_criteria_schema</title>
                     <p id="_">Mine text</p>
-                    <svgmap>
+                    <svgmap id="_">
                       <figure id="_">
-                        <image src="#{File.expand_path(fixtures_path('measure_schemaexpg5.svg'))}" mimetype="image/svg+xml"  id="_" height="auto" width="auto"/>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>
                       </figure>
                       <target href="1">
-                        <eref style="short" bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
+                        <eref  bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
                       </target>
                       <target href="2">
-                        <eref style="short" bibitemid="express_measure_schemaexpg4" citeas=""><display-text>measure_schemaexpg4</display-text></eref>
+                        <eref  bibitemid="express_measure_schemaexpg4" citeas=""><display-text>measure_schemaexpg4</display-text></eref>
                       </target>
                       <target href="3">
-                        <eref style="short" bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
+                        <eref  bibitemid="express_measure_schema" citeas=""><display-text>measure_schema</display-text></eref>
                       </target>
                     </svgmap>
                   </clause>
                 </sections>
                 <bibliography>
                   <references hidden="true" normative="false">
-                    <bibitem id="express_measure_schema" type="internal">
+                    <bibitem anchor="express_measure_schema" id="_" type="internal">
                       <docidentifier type="repository">express/measure_schema</docidentifier>
                     </bibitem>
-                    <bibitem id="express_measure_schemaexpg4" type="internal">
+                    <bibitem anchor="express_measure_schemaexpg4" id="_" type="internal">
                       <docidentifier type="repository">express/measure_schemaexpg4</docidentifier>
                     </bibitem>
                   </references>
@@ -386,9 +424,10 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
 
           it "correctly renders input" do
             output = remove_xml_whitespaces(
-              xml_string_content(metanorma_process(input)))
+              xml_string_content(metanorma_convert(input)),
+            )
             expect(output)
-              .to(be_equivalent_to(remove_xml_whitespaces(expected_output)))
+              .to(be_xml_equivalent_to(remove_xml_whitespaces(expected_output)))
           end
         end
       end

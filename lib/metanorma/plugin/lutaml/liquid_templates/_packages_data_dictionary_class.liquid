@@ -4,20 +4,20 @@
 {{equalsigns}} {{ klass.name }}
 {%comment%}(inside class: depth is {{ depth }}, equalsigns {{equalsigns}}){%endcomment%}
 
-.{{ klass.name }} {% if klass.stereotype %}(«{{klass.stereotype}}»){% endif %}的元数据
+.Metadata of {{ klass.name }} {% if klass.stereotype %}(«{{klass.stereotype}}»){% endif %}
 [cols="1a,4a"]
 |===
-h| 定义:
+h| Definition:
 |
 {% if klass.definition %}
 {{ klass.definition | replace: '|', '\|' | html2adoc }}
 {% endif %}
 
-h| 是谁的子类:
+h| Subclass of:
 |
 {% if generalizations.size > 0 %}{{ generalizations }}{% else %}None{% endif %}
 
-h| 构造型:
+h| Stereotype:
 |
 {% if klass.stereotype %}
 «{{ klass.stereotype }}»
@@ -53,10 +53,10 @@ h| Constraint:
 {% assign associations_stripped = rendered_associations | strip_newlines | strip %}
 
 {% if associations_stripped.size > 0 %}
-.{{ klass.name }} ({{ klass.stereotype }})的关联
+.Associations of {{ klass.name }} ({{ klass.stereotype }})
 [cols="15a,20a,60a",options="header"]
 |===
-| 角色名称 | 目标类型和多重度 | 定义
+| Role name | Target class and multiplicity | Definition
 
 {{ rendered_associations }}
 
@@ -65,10 +65,10 @@ h| Constraint:
 {% endif %}
 
 {% if klass.attributes.size > 0 %}
-.{{ klass.name }} ({{klass.stereotype}})的属性
+.Attributes of {{ klass.name }} ({{klass.stereotype}})
 [cols="15a,20a,60a",options="header"]
 |===
-| 属性 | 值类型和多重度 | 定义
+| Attribute | Value type and multiplicity | Definition
 
 {% for attr in klass.attributes %}
 {% capture cardinality %}&#91;{% case attr.cardinality.min %}{% when 'C' %}0{% when 'M' %}1{% else %}{{ attr.cardinality.min }}{% endcase %}..{{ attr.cardinality.max }}&#93;{% endcapture %}
@@ -81,7 +81,7 @@ h| Constraint:
 
 [NOTE,keep-separate=true]
 ====
-除非另有说明，否则所有属性和角色名称都具有构造型
+Unless otherwise specified, all attributes and role names have the stereotype
 «Property».
 ====
 {% endif %}

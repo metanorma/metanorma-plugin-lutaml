@@ -1,22 +1,45 @@
 require "expressir"
 require "expressir/express/parser"
 require "expressir/express/cache"
-require "metanorma/plugin/lutaml/liquid/custom_filters"
-require "metanorma/plugin/lutaml/liquid/multiply_local_file_system"
-
-liquid_klass = if Object.const_defined?("Liquid::Environment")
-                 Object.const_get("Liquid::Environment").default
-               else
-                 Object.const_get("Liquid::Template")
-               end
-liquid_klass.register_filter(Metanorma::Plugin::Lutaml::Liquid::CustomFilters)
 
 module Metanorma
   module Plugin
     module Lutaml
       # Helpers for lutaml macros
       module Utils
-        LUTAML_EXP_IDX_TAG = /^:lutaml-express-index:(?<index_name>.+?);(?<index_path>.+?);?(\s*cache=(?<cache_path>.+))?$/.freeze
+        # Prepended to Liquid::Context to preserve the original exception
+        # that Liquid 5.x wraps as InternalError (discarding the cause).
+        module LiquidErrorCapturer
+          module WithOriginal; end
+
+          def handle_error(e, line_number = nil)
+            if e.is_a?(::Liquid::Error)
+              super
+            else
+              ie = ::Liquid::InternalError.new("internal")
+              ie.set_backtrace(e.backtrace)
+              ie.extend(WithOriginal)
+              ie.define_singleton_method(:original_error) { e }
+              ie.template_name ||= template_name
+              ie.line_number ||= line_number
+              errors.push(ie)
+              exception_renderer.call(ie).to_s
+            end
+          end
+        end
+
+        LUTAML_EXP_IDX_TAG = %r{
+          ^:lutaml-express-index: # Start of the pattern
+          (?<index_name>.+?)      # Capture index name
+          ;                       # Separator
+          (?<index_path>.+?)      # Capture index path
+          ;?                      # Optional separator
+          (?<cache_group>         # Optional cache group
+            \s*cache=             # Cache prefix
+            (?<cache_path>.+)     # Capture cache path
+          )?                      # End of optional group
+          $                       # End of the pattern
+        }x
 
         module_function
 
@@ -29,42 +52,115 @@ module Metanorma
             .system_path(file_path, docfile_directory)
         end
 
-        def render_liquid_string(template_string:, context_items:,
-                                 context_name:, document:, include_path: nil)
-          liquid_template = ::Liquid::Template.parse(template_string)
+        def render_liquid_string( # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
+          contexts:, document:,
+          template_string: nil, include_path: nil, template_path: nil
+        )
+          unless ::Liquid::Context <= LiquidErrorCapturer
+            ::Liquid::Context.prepend(LiquidErrorCapturer)
+          end
 
           # Allow includes for the template
           include_paths = [
             Utils.relative_file_path(document, ""),
-            include_path,
+            include_path, template_path
           ].compact
 
+          if template_path
+            template_string = File.read(template_path)
+          end
+
+          liquid_template = ::Liquid::Template
+            .parse(template_string, environment: create_liquid_environment)
           liquid_template.registers[:file_system] =
             ::Metanorma::Plugin::Lutaml::Liquid::LocalFileSystem
               .new(include_paths, ["%s.liquid", "_%s.liquid", "_%s.adoc"])
-
           rendered_string = liquid_template
-            .render(context_name => context_items,
-                    strict_variables: true,
+            .render(document_context(document, contexts),
+                    strict_variables: false,
                     error_mode: :warn)
 
           [rendered_string, liquid_template.errors]
         end
 
-        def notify_render_errors(document, errors)
-          errors.each do |error_obj|
-            ::Metanorma::Util.log(
-              "[metanorma-plugin-lutaml] Liquid render error: " \
-              "#{error_obj.message}",
-              :error,
+        # Template helpers resolve files against the document's directory,
+        # not the process working directory (metanorma#627): expose the
+        # docfile's directory as +docfile_directory+ so templates can pass
+        # it to file-loading filters (loadfile et al). Caller assigns take
+        # precedence, so a template can override the variable.
+        def document_context(document, contexts)
+          docfile = document&.attributes&.[]("docfile")
+          return contexts unless docfile
+
+          base = { "docfile_directory" => File.dirname(docfile) }
+          contexts.is_a?(Hash) ? base.merge(contexts) : contexts
+        end
+
+        def create_liquid_environment
+          ::Liquid::Environment.new.tap do |liquid_env|
+            liquid_env.register_tag(
+              "keyiterator",
+              ::Metanorma::Plugin::Lutaml::Liquid::CustomBlocks::KeyIterator,
+            )
+            liquid_env.register_filter(
+              ::Metanorma::Plugin::Lutaml::Liquid::CustomFilters,
             )
           end
         end
 
-        def load_express_repositories(path:, cache_path:, document:,
-force_read: false)
+        def processed_lines(document, input_lines)
+          result = []
+          loop do
+            result.push(*process_text_blocks(document, input_lines))
+          end
+          result
+        end
+
+        @seen_liquid_errors = Set.new
+
+        def notify_render_errors(_document, errors)
+          return if errors.empty?
+
+          grouped = errors.group_by { |e| error_signature(e) }
+          grouped.each do |sig, errs|
+            total = errs.size
+            already_seen = @seen_liquid_errors.include?(sig)
+            @seen_liquid_errors << sig
+            next if already_seen
+
+            err = errs.first
+            backtrace = err.backtrace&.first(3)&.join("\n").to_s
+            count_label = total > 1 ? " (#{total}x)" : ""
+            parts = ["[metanorma-plugin-lutaml] Liquid render error#{count_label}:"]
+            parts << "  #{err.class}: #{err.message}"
+            if err.is_a?(LiquidErrorCapturer::WithOriginal) && err.original_error
+              orig = err.original_error
+              parts << "  Caused by: #{orig.class}: #{orig.message}"
+            end
+            parts << backtrace unless backtrace.empty?
+            ::Metanorma::Util.log(parts.join("\n"), :error)
+          end
+        end
+
+        def error_signature(err)
+          orig = err.is_a?(LiquidErrorCapturer::WithOriginal) && err.original_error
+          base = "#{err.class}: #{err.message}"
+          orig ? "#{base} (#{orig.class}: #{orig.message})" : base
+        end
+
+        def load_express_repositories( # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
+          path:, cache_path:, document:, force_read: false
+        )
           cache_full_path = cache_path &&
             Utils.relative_file_path(document, cache_path)
+
+          if express_artifact?(
+            Utils.relative_file_path(document, path),
+          )
+            return load_express_repo_from_path(
+              document, Utils.relative_file_path(document, path)
+            )
+          end
 
           # If there is cache and "force read" not set.
           if !force_read && cache_full_path && File.file?(cache_full_path)
@@ -84,7 +180,7 @@ force_read: false)
           end
 
           lutaml_doc
-        rescue Expressir::Error
+        rescue Expressir::Error, Expressir::Express::Error::ExpressError
           FileUtils.rm_rf(cache_full_path)
 
           load_express_repositories(
@@ -104,8 +200,11 @@ force_read: false)
         end
 
         def load_express_repo_from_cache(path)
-          ::Lutaml::Parser
-            .parse(File.new(path), ::Lutaml::Parser::EXPRESS_CACHE_PARSE_TYPE)
+          ExpressRepositoryCache.fetch_or_store(
+            ExpressRepositoryCache.file_key(path),
+          ) do
+            ::Expressir::Express::Cache.from_file(path)
+          end
         end
 
         def save_express_repo_to_cache(path, repository, document)
@@ -117,21 +216,50 @@ force_read: false)
         end
 
         def load_express_repo_from_path(document, path)
+          return load_express_from_artifact(path) if express_artifact?(path)
           return load_express_from_folder(path) if File.directory?(path)
 
           load_express_from_index(document, path)
         end
 
-        def load_express_from_folder(folder)
-          files = Dir["#{folder}/*.exp"].map do |nested_path|
-            File.new(nested_path, encoding: "UTF-8")
+        def express_artifact?(path)
+          path.to_s.end_with?(".exscs")
+        end
+
+        # Compiled-set artifacts (EXSCS1) hydrate per file on first
+        # touch: rendering one schema's page costs one hydration, not
+        # the whole repository. The artifact already carries content
+        # digests, so the expressir Cache layer does not apply. The
+        # repository handle itself is shared per process, so a second
+        # document compile reuses the first one's hydrated files.
+        def load_express_from_artifact(path)
+          ExpressRepositoryCache.fetch_or_store(
+            ExpressRepositoryCache.file_key(path),
+          ) do
+            Expressir::Express::LazyRepository.new(path.to_s)
           end
-          ::Lutaml::Parser.parse(files)
+        end
+
+        def load_express_from_folder(folder)
+          parse_express_files(Dir["#{folder}/*.exp"])
+        end
+
+        # Parse a set of EXPRESS sources once per process: the parsed
+        # repository is shared through ExpressRepositoryCache, keyed by
+        # the sources' content digests, so the documents of a collection
+        # reuse the first compile's parse instead of each re-parsing the
+        # whole schema set (#341).
+        def parse_express_files(file_paths)
+          ExpressRepositoryCache.fetch_or_store(
+            ExpressRepositoryCache.source_key(file_paths),
+          ) do
+            ::Expressir::Express::Parser.from_files(file_paths)
+          end
         end
 
         # TODO: Refactor this using Suma::SchemaConfig
-        def load_express_from_index(_document, path)
-          yaml_content = YAML.safe_load(File.read(path))
+        def load_express_from_index(_document, path) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+          yaml_content = YAML.safe_load_file(path)
           schema_yaml_base_path = Pathname.new(File.dirname(path))
 
           # If there is a global root path set, all subsequent paths are
@@ -141,19 +269,15 @@ force_read: false)
             schema_yaml_base_path = schema_yaml_base_path + root_schema_path
           end
 
-          files_to_load = yaml_content["schemas"].map do |key, value|
-            # If there is no path: set for a schema, we assume it uses the
-            # schema name as the #{filename}.exp.
+          file_paths = yaml_content["schemas"].map do |key, value|
             schema_path = Pathname.new(value["path"] || "#{key}.exp")
-
-            real_schema_path = schema_yaml_base_path + schema_path
-            File.new(real_schema_path.cleanpath.to_s, encoding: "UTF-8")
+            (schema_yaml_base_path + schema_path).cleanpath.to_s
           end
 
-          ::Lutaml::Parser.parse(files_to_load)
+          parse_express_files(file_paths)
         end
 
-        def parse_document_express_indexes(document, input_lines)
+        def parse_document_express_indexes(document, input_lines) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
           express_indexes = {}
           loop do
             line = input_lines.next
@@ -169,7 +293,8 @@ force_read: false)
             cache = match[:cache_path]&.strip
 
             unless name && path
-              raise StandardError.new("No name and path set in `:lutaml-express-index:` attribute.")
+              raise StandardError.new("No name and path set in " \
+                                      "`:lutaml-express-index:` attribute.")
             end
 
             lutaml_expressir_model = load_express_repositories(
@@ -179,9 +304,7 @@ force_read: false)
             )
 
             if lutaml_expressir_model
-              express_indexes[name] = {
-                model: lutaml_expressir_model,
-              }
+              express_indexes[name] = { model: lutaml_expressir_model }
             end
           end
 

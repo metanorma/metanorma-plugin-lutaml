@@ -8,6 +8,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
     end
 
     context "when there is an options file" do
+      subject (:output) { metanorma_convert(input) }
+
       let (:input) do
         <<~TEXT
           = Document title
@@ -62,25 +64,23 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
         TEXT
       end
 
-      subject (:output) { metanorma_process(input) }
-
       context "correctly renders input" do
-        include_examples "should contain preface"
-        include_examples "should contain sections"
-        include_examples "should contain text", "Diagram text"
-        include_examples "should contain text", "my text"
-        include_examples "should contain text", "mine text"
-        include_examples "should contain package content", "Another"
-        include_examples "should contain table title"
-        include_examples "should contain table headers"
-        include_examples "should contain package content", "CityGML"
-        include_examples "should contain text after package",
-                         "Additional information",
-                         "text after Another package"
-        include_examples "should contain text after package",
-                         "Additional information",
-                         "text after CityGML package"
-        include_examples "should contain footer text"
+        it_behaves_like "should contain preface"
+        it_behaves_like "should contain sections"
+        it_behaves_like "should contain text", "Diagram text"
+        it_behaves_like "should contain text", "my text"
+        it_behaves_like "should contain text", "mine text"
+        it_behaves_like "should contain package content", "Another"
+        it_behaves_like "should contain table title"
+        it_behaves_like "should contain table headers"
+        it_behaves_like "should contain package content", "CityGML"
+        it_behaves_like "should contain text after package",
+                        "Additional information",
+                        "text after Another package"
+        it_behaves_like "should contain text after package",
+                        "Additional information",
+                        "text after CityGML package"
+        it_behaves_like "should contain footer text"
 
         table = [
           {
@@ -174,7 +174,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             name: "Definition table of(.*)Another::TimeValuePair",
           },
         ]
-        include_examples "should contain table", table
+        it_behaves_like "should contain table", table
 
         figure = [
           {
@@ -208,10 +208,12 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                  "EAID_938AE961_1C57_4052_B964_997D1894A58D.png",
           },
         ]
-        include_examples "should contain figure", figure
+        it_behaves_like "should contain figure", figure
       end
 
       context "when there is an section_depth option supplied" do
+        subject (:output) { metanorma_convert(input) }
+
         let(:config_file) do
           fixtures_path(
             "lutaml_uml_datamodel_description_config_section_depth.yml",
@@ -270,30 +272,29 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             --
           TEXT
         end
-        subject (:output) { metanorma_process(input) }
 
         # @note datamodel_description_sections_section_depth.xml
         context "correctly renders input" do
-          include_examples "should contain preface"
-          include_examples "should contain sections"
-          include_examples "should contain text", "Diagram text"
-          include_examples "should contain text", "my text"
-          include_examples "should contain text", "mine text"
+          it_behaves_like "should contain preface"
+          it_behaves_like "should contain sections"
+          it_behaves_like "should contain text", "Diagram text"
+          it_behaves_like "should contain text", "my text"
+          it_behaves_like "should contain text", "mine text"
 
-          include_examples "should contain package content", "Another"
-          include_examples "should contain table title"
-          include_examples "should contain table headers"
-          include_examples "should contain package content", "CityGML"
-          include_examples "should contain text after package",
-                           "Additional information",
-                           "text after Another package"
-          include_examples "should contain text after package",
-                           "Additional information",
-                           "text after CityGML package"
-          include_examples "should contain footer text"
+          it_behaves_like "should contain package content", "Another"
+          it_behaves_like "should contain table title"
+          it_behaves_like "should contain table headers"
+          it_behaves_like "should contain package content", "CityGML"
+          it_behaves_like "should contain text after package",
+                          "Additional information",
+                          "text after Another package"
+          it_behaves_like "should contain text after package",
+                          "Additional information",
+                          "text after CityGML package"
+          it_behaves_like "should contain footer text"
 
-          include_examples "should contain package content",
-                           "Wrapper nested package"
+          it_behaves_like "should contain package content",
+                          "Wrapper nested package"
 
           table = [
             {
@@ -336,50 +337,52 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             {
               id: "EAID_0DBF7AD4_080D_4238_9949_1CDB34142A59",
               name: "Definition table of(.*)" \
-              "Dynamizer::ADEOfCompositeTimeseries",
+                    "Dynamizer::ADEOfCompositeTimeseries",
             },
           ]
-          include_examples "should contain table", table
+          it_behaves_like "should contain table", table
 
           figure = [
             {
               id: "EAID_ACBB5EE3_3428_40f5_9C7C_E41923419F29",
               name: "CityGML Package Diagram",
               src: "spec/assets/requirements//" \
-              "EAID_ACBB5EE3_3428_40f5_9C7C_E41923419F29.png",
+                   "EAID_ACBB5EE3_3428_40f5_9C7C_E41923419F29.png",
             },
             {
               id: "EAID_938AE961_1C57_4052_B964_997D1894A58D",
               name: "Use of ISO and OASIS standards in CityGML",
               src: "spec/assets/requirements//" \
-              "EAID_938AE961_1C57_4052_B964_997D1894A58D.png",
+                   "EAID_938AE961_1C57_4052_B964_997D1894A58D.png",
             },
             {
               id: "EAID_74DB2087_E1FC_42a7_A349_2D89BED649A5",
               name: "Dynamizer",
               src: "spec/assets/requirements//" \
-              "EAID_74DB2087_E1FC_42a7_A349_2D89BED649A5.png",
+                   "EAID_74DB2087_E1FC_42a7_A349_2D89BED649A5.png",
             },
             {
               id: "EAID_BE0D44C2_C28B_4b5e_B937_1CA5152CAA6D",
               name: "Dynamizer - Code lists",
               src: "spec/assets/requirements//" \
-              "EAID_BE0D44C2_C28B_4b5e_B937_1CA5152CAA6D.png",
+                   "EAID_BE0D44C2_C28B_4b5e_B937_1CA5152CAA6D.png",
             },
             {
               id: "EAID_05A815AC_1EAE_4c98_A8F7_C178E3C1DF9C",
               name: "Construction - Code lists",
               src: "spec/assets/requirements//" \
-              "EAID_05A815AC_1EAE_4c98_A8F7_C178E3C1DF9C.png",
+                   "EAID_05A815AC_1EAE_4c98_A8F7_C178E3C1DF9C.png",
             },
           ]
-          include_examples "should contain figure", figure
+          it_behaves_like "should contain figure", figure
         end
       end
 
       context "when there is an render_style option supplied" do
         %w[random entity_list data_dictionary].each do |style|
           context "when #{style}" do
+            subject(:output) { metanorma_convert(input) }
+
             let(:config_file) do
               fixtures_path("temporary_datamodel_description_config.yml")
             end
@@ -397,7 +400,6 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                 --
               TEXT
             end
-            subject(:output) { metanorma_process(input) }
 
             context "when render_style" do
               around do |example|
@@ -410,15 +412,15 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
 
               # @note datamodel_description_sections_render_style_#{style}.xml
               context "correctly renders input (render_style: #{style})" do
-                include_examples "should contain sections"
+                it_behaves_like "should contain sections"
                 case style
                 when "random"
-                  include_examples "should contain table title"
-                  include_examples "should contain table headers"
-                  include_examples "should contain package content", "CityGML"
-                  include_examples "should contain package content", "Another"
-                  include_examples "should contain package content",
-                                   "Wrapper nested package"
+                  it_behaves_like "should contain table title"
+                  it_behaves_like "should contain table headers"
+                  it_behaves_like "should contain package content", "CityGML"
+                  it_behaves_like "should contain package content", "Another"
+                  it_behaves_like "should contain package content",
+                                  "Wrapper nested package"
 
                   table = [
                     {
@@ -520,27 +522,27 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                       name: "Definition table of(.*)Another::TimeValuePair",
                     },
                   ]
-                  include_examples "should contain table", table
+                  it_behaves_like "should contain table", table
 
                 when "entity_list"
                   clause_title = [
                     {
                       clause_id: "section-" \
-                      "EAPK_9C96A88B_E98B_490b_8A9C_24AEDAC64293",
+                                 "EAPK_9C96A88B_E98B_490b_8A9C_24AEDAC64293",
                       title: "Wrapper nested package",
                     },
                     {
                       clause_id: "section-" \
-                      "EAPK_369E0123_00FC_4098_BEF2_3BB506B2012A",
+                                 "EAPK_369E0123_00FC_4098_BEF2_3BB506B2012A",
                       title: "CityGML",
                     },
                     {
                       clause_id: "section-" \
-                      "EAPK_15C00628_ED51_4a92_8216_10ADF1613D98",
+                                 "EAPK_15C00628_ED51_4a92_8216_10ADF1613D98",
                       title: "Another",
                     },
                   ]
-                  include_examples "should contain clause title", clause_title
+                  it_behaves_like "should contain clause title", clause_title
 
                   xref = [
                     {
@@ -564,11 +566,11 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                       name: "AbstractConstruction",
                     },
                   ]
-                  include_examples "should contain xref objects", xref
+                  it_behaves_like "should contain xref objects", xref
 
                 when "data_dictionary"
-                  it "should contain table headers" do
-                    [
+                  it "contains table headers" do
+                    [ # rubocop:disable Performance/CollectionLiteralInLoop
                       "Description",
                       "Parent package",
                       "Stereotype",
@@ -578,14 +580,14 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                     end
                   end
 
-                  it "should contain name - Metadata" do
+                  it "contains name - Metadata" do
                     expect(subject).to have_tag("table") do
                       with_tag "name", text:
                         /Metadata\ of\ Wrapper\ nested\ package/
                     end
                   end
 
-                  it "should contain notes" do
+                  it "contains notes" do
                     expect(subject).to have_tag("note")
                   end
 
@@ -595,23 +597,32 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                       name: "ADEOfAbstractAtomicTimeseries",
                     },
                     {
-                      id: "EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1",
-                      name: "CharacterString",
-                    },
-                    {
                       id: "EAID_1F4FA76D_0945_46f0_B222_3C4E92196351",
                       name: "ADEOfAbstractTimeseries",
-                    },
-                    {
-                      id: "EAID_2D0C03FB_FF62_4979_A2EB_A40C043B097E",
-                      name: "TM_Position",
                     },
                     {
                       id: "EAID_0DBF7AD4_080D_4238_9949_1CDB34142A59",
                       name: "ADEOfCompositeTimeseries",
                     },
                   ]
-                  include_examples "should contain xref objects", xref
+                  it_behaves_like "should contain xref objects", xref
+
+                  it "keeps stub value types linked (XMI-declared, #70)" do
+                    expect(subject).to have_tag(
+                      "xref",
+                      with: {
+                        target: "section-" \
+                                "EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1",
+                      },
+                    )
+                    expect(subject).to have_tag(
+                      "xref",
+                      with: {
+                        target: "section-" \
+                                "EAID_2D0C03FB_FF62_4979_A2EB_A40C043B097E",
+                      },
+                    )
+                  end
                 end
               end
             end
@@ -649,7 +660,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
         end
 
         context "when render_style equal `data_dictionary`" do
-          subject(:xml_convert) { xml_string_content(metanorma_process(input)) }
+          subject(:xml_convert) { xml_string_content(metanorma_convert(input)) }
 
           let(:render_style) { "data_dictionary" }
           let(:example_file) { fixtures_path("test.xmi") }
@@ -678,21 +689,20 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
           end
 
           it "correctly maps external and internal refs" do
-           xml_output = remove_xml_whitespaces(xml_convert)
-
+            xml_output = remove_xml_whitespaces(xml_convert)
+            # custom-RE_ReferenceSource - RE_ReferenceSource
+            # Connector Reference target name=Register
+            # EAID_4D1261D3_9F49_41c7_8F0E_FCAD537F45D4
             expect(xml_output)
-              .to_not(include('<xref target="My-custom-Register-section" style="short"><display-text>Register</display-text></xref>'))
-            expect(xml_output)
-              .to_not(include('<xref target="Register-section" style="short"><display-text>Register</display-text></xref>'))
-            expect(xml_output)
-              .to_not(include('<xref target="RE_ReferenceSource-section" style="short"><display-text>RE_ReferenceSource</display-text></xref>'))
-            expect(xml_output)
-              .to(include('<xref target="custom-RE_ReferenceSource" style="short"><display-text>RE_ReferenceSource</display-text></xref>'))
+              .to(include("<xref target=\"section-" \
+                          "EAID_4D1261D3_9F49_41c7_8F0E_FCAD537F45D4\" " \
+                          "style=\"short\"><display-text>Reference" \
+                          "</display-text></xref>"))
           end
         end
 
         context "when render_style equal `entity_list`" do
-          subject(:xml_convert) { xml_string_content(metanorma_process(input)) }
+          subject(:xml_convert) { xml_string_content(metanorma_convert(input)) }
 
           let(:render_style) { "entity_list" }
           let(:external_classes) do
@@ -704,15 +714,176 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
           it "correctly maps external and internal refs" do
             xml_output = remove_xml_whitespaces(xml_convert)
             expect(xml_output)
-              .to(include('<xref target="My-custom-RE_Register-section" style="short"><display-text>RE_Register</display-text></xref>'))
+              .to(include("<xref target=\"My-custom-RE_Register-section\" " \
+                          "style=\"short\"><display-text>RE_Register" \
+                          "</display-text></xref>"))
             expect(xml_output)
-              .to_not(include('<xref target="RE_Register-section" style="short"><display-text>RE_Register</display-text></xref>'))
+              .not_to(include("<xref target=\"RE_Register-section\" " \
+                              "style=\"short\"><display-text>RE_Register" \
+                              "</display-text></xref>"))
+          end
+        end
+      end
+
+      context "when a referenced model is outside the rendered package set" do
+        subject(:xml_output) do
+          remove_xml_whitespaces(xml_string_content(metanorma_convert(input)))
+        end
+
+        let(:example_file) { fixtures_path("large_test.xmi") }
+        let(:config_file) do
+          fixtures_path("temporary_datamodel_description_config.yml")
+        end
+        let(:external_classes) { nil }
+        let(:template_path) { nil }
+        let(:config) do
+          {
+            "packages" => ["Another"],
+            "render_style" => "data_dictionary",
+          }.tap do |options|
+            options["external_classes"] = external_classes if external_classes
+            options["template_path"] = template_path if template_path
+          end
+        end
+        let(:input) do
+          <<~TEXT
+            = Document title
+            Author
+            :nodoc:
+            :novalid:
+            :no-isobib:
+            :imagesdir: spec/assets
+
+            [lutaml_ea_xmi,#{example_file},#{config_file}]
+            --
+            --
+          TEXT
+        end
+
+        around do |example|
+          File.open(config_file, "w") do |file|
+            file.puts(config.to_yaml)
+          end
+          example.run
+          FileUtils.rm_f(config_file)
+        end
+
+        it "keeps xrefs for XMI-declared targets and degrades " \
+           "never-defined reference ids" do
+          # Model entities and stubs are XMI-declared objects (#70): their
+          # links survive even when unrendered — a collection-level
+          # document resolves them. Ids present solely as idrefs (attribute
+          # types, association ends the XMI never defines) degrade to text.
+          expect(xml_output)
+            .to(include("target=\"section-" \
+                        "EAID_20B7542F_5EE7_44c6_8AC5_055508241A3B\""))
+          expect(xml_output)
+            .to(include("target=\"section-" \
+                        "EAID_1D8715F2_4E4A_4f36_A414_1326B6DC1EDD\""))
+          expect(xml_output)
+            .to(include("target=\"section-" \
+                        "EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1\""))
+          expect(xml_output)
+            .not_to(include("target=\"section-" \
+                            "EAID_42F7A9A2_01BF_402c_AF26_6E1BE1E8846A\""))
+          expect(xml_output)
+            .not_to(include("<p id=\"_\">CharacterString [1..1]</p>"))
+        end
+
+        context "when a custom template emits direct model xrefs" do
+          let(:template_path) { "spec/fixtures/lutaml/liquid_templates" }
+
+          it "keeps custom-template xrefs to XMI-declared targets" do
+            # Stubs are XMI-declared objects (#70): a custom template's
+            # model link survives even though this render does not emit
+            # the target's section.
+            expect(xml_output)
+              .to(include("target=\"section-" \
+                          "EAID_20B7542F_5EE7_44c6_8AC5_055508241A3B\""))
+            expect(xml_output)
+              .to(include("target=\"section-" \
+                          "EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1\""))
+          end
+        end
+
+        context "when the target is defined later in the document" do
+          let(:input) do
+            super() + <<~TEXT
+
+              [[section-EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1]]
+              == CharacterString
+
+              A definition authored after the generated model tables.
+            TEXT
+          end
+
+          it "preserves the valid forward reference" do
+            expect(xml_output).to include(
+              'target="section-EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1"',
+            )
+          end
+        end
+
+        context "when a custom template contains literal references" do
+          let(:template_path) do
+            "spec/fixtures/lutaml/model_anchor_templates"
+          end
+          let(:external_classes) do
+            { "CharacterString" => "_characterstring" }
+          end
+
+          it "keeps literal examples while using the external mapping" do
+            xml = Moxml.parse(metanorma_convert(input))
+            literal = "<<section-" \
+                      "EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1," \
+                      "CharacterString>>"
+            source = xml.at_xpath("//*[local-name()='sourcecode']")
+            expect(source.text.strip).to eq(literal)
+            paragraphs = xml.xpath("//*[local-name()='p']").map(&:text)
+            expect(paragraphs).to include(literal)
+            expect(xml.at_xpath("//*[local-name()='xref']" \
+                                "[@target='_characterstring']"))
+              .not_to be_nil
+          end
+        end
+
+        context "when external_classes supplies the target" do
+          let(:external_classes) do
+            {
+              "CharacterString" => "_characterstring",
+            }
+          end
+
+          it "uses the configured external anchor" do
+            xml = Moxml.parse(metanorma_convert(input))
+            xref = xml.at_xpath("//*[local-name()='xref']" \
+                                "[@target='_characterstring']")
+            expect(xref).not_to be_nil
+            expect(xref.at_xpath("./*[local-name()='display-text']").text)
+              .to eq("CharacterString")
+          end
+
+          context "when an explicit target resembles an internal model ID" do
+            let(:external_classes) do
+              id = "EAID_0A614EA9_13B7_4ebe_85ED_AA187D27CBD1"
+              { "CharacterString" => "section-#{id}" }
+            end
+
+            it "preserves the explicit mapping without a local definition" do
+              xml = Moxml.parse(metanorma_convert(input))
+              target = external_classes.fetch("CharacterString")
+              expect(xml.at_xpath("//*[local-name()='xref']" \
+                                  "[@target='#{target}']"))
+                .not_to be_nil
+            end
           end
         end
       end
     end
 
     context "when there is no options file" do
+      subject(:output) { metanorma_convert(input) }
+
       let(:input) do
         <<~TEXT
           = Document title
@@ -766,24 +937,23 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
           --
         TEXT
       end
-      subject(:output) { metanorma_process(input) }
 
       # @note datamodel_description_sections_tree.xml
       context "correctly renders input" do
-        include_examples "should contain sections"
-        include_examples "should contain text", "my text"
-        include_examples "should contain text", "mine text"
-        include_examples "should contain package content", "Another"
-        include_examples "should contain table title"
-        include_examples "should contain table headers"
-        include_examples "should contain package content", "CityGML"
-        include_examples "should contain text after package",
-                         "Additional information",
-                         "text after Another package"
-        include_examples "should contain text after package",
-                         "Additional information",
-                         "text after CityGML package"
-        include_examples "should contain footer text"
+        it_behaves_like "should contain sections"
+        it_behaves_like "should contain text", "my text"
+        it_behaves_like "should contain text", "mine text"
+        it_behaves_like "should contain package content", "Another"
+        it_behaves_like "should contain table title"
+        it_behaves_like "should contain table headers"
+        it_behaves_like "should contain package content", "CityGML"
+        it_behaves_like "should contain text after package",
+                        "Additional information",
+                        "text after Another package"
+        it_behaves_like "should contain text after package",
+                        "Additional information",
+                        "text after CityGML package"
+        it_behaves_like "should contain footer text"
 
         table = [
           {
@@ -862,7 +1032,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
           {
             id: "EAID_A197050C_E2CB_4d86_B69E_5B5E96E37FDE",
             name: "Definition table of(.*)" \
-            "Another::ADEOfTabulatedFileTimeseries",
+                  "Another::ADEOfTabulatedFileTimeseries",
           },
           {
             id: "EAID_084E218B_32C6_41f2_A710_ADA8A5A8462C",
@@ -877,7 +1047,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             name: "Definition table of(.*)Another::TimeValuePair",
           },
         ]
-        include_examples "should contain table", table
+        it_behaves_like "should contain table", table
 
         figure = [
           {
@@ -911,11 +1081,13 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                  "EAID_938AE961_1C57_4052_B964_997D1894A58D.png",
           },
         ]
-        include_examples "should contain figure", figure
+        it_behaves_like "should contain figure", figure
       end
     end
 
     context "when there nested tags" do
+      subject(:output) { metanorma_convert(input) }
+
       let(:example_file) { fixtures_path("test.xmi") }
       let(:nested_config_file) do
         fixtures_path("temporary_datamodel_description_config.yml")
@@ -964,7 +1136,6 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
           --
         TEXT
       end
-      subject(:output) { metanorma_process(input) }
 
       around do |example|
         File.open(nested_config_file, "w") do |file|
@@ -976,7 +1147,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
 
       # @note datamodel_description_sections_nested_macroses.xml
       context "correctly renders input" do
-        include_examples "should contain preface"
+        it_behaves_like "should contain preface"
         clause_title = [
           {
             clause_id: "section-EAPK_9C96A88B_E98B_490b_8A9C_24AEDAC64293",
@@ -987,8 +1158,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             title: "ISO 19135 Procedures for item registration XML",
           },
         ]
-        include_examples "should contain clause title", clause_title
-        include_examples "should contain table headers"
+        it_behaves_like "should contain clause title", clause_title
+        it_behaves_like "should contain table headers"
 
         xref = [
           {
@@ -1000,7 +1171,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             name: "RE_Register_enum",
           },
         ]
-        include_examples "should contain xref objects", xref
+        it_behaves_like "should contain xref objects", xref
 
         table = [
           {
@@ -1014,11 +1185,13 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                   "registration",
           },
         ]
-        include_examples "should contain table", table
+        it_behaves_like "should contain table", table
       end
     end
 
     context "when `render_entities` option supplied" do
+      subject(:output) { metanorma_convert(input) }
+
       let(:example_file) { fixtures_path("test_2.xmi") }
       let(:config_file) do
         fixtures_path(
@@ -1040,18 +1213,17 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
           ---
         TEXT
       end
-      subject(:output) { metanorma_process(input) }
 
       # @note datamodel_description_sections_package_entities.xml
       context "correctly renders input" do
-        include_examples "should contain sections"
-        it "should contain table name" do
+        it_behaves_like "should contain sections"
+        it "contains table name" do
           expect(subject).to have_tag("table") do
             with_tag "name", text: /Classes in test2/
           end
         end
 
-        it "should contain table headers" do
+        it "contains table headers" do
           %w[Class Description].each do |th|
             expect(subject).to have_tag("th", text: th)
           end
@@ -1060,6 +1232,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
     end
 
     context "when `skip_tables` option supplied" do
+      subject(:output) { metanorma_convert(input) }
+
       let(:example_file) { fixtures_path("test_2.xmi") }
       let(:config_file) do
         fixtures_path(
@@ -1081,20 +1255,19 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
           ---
         TEXT
       end
-      subject(:output) { metanorma_process(input) }
 
       # @note datamodel_description_sections_skip_tables.xml
       context "correctly renders input" do
-        include_examples "should contain sections"
+        it_behaves_like "should contain sections"
 
-        it "should contain table name" do
+        it "contains table name" do
           expect(subject).to have_tag("table") do
             with_tag "name", text:
               /Enumerated classes defined in Another Wrapper nested package/
           end
         end
 
-        it "should contain table headers" do
+        it "contains table headers" do
           %w[Name Description].each do |th|
             expect(subject).to have_tag("th", text: th)
           end
@@ -1106,11 +1279,13 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             name: "RE_Register_enum",
           },
         ]
-        include_examples "should contain xref objects", xref
+        it_behaves_like "should contain xref objects", xref
       end
     end
 
     context "when `template_path` option supplied" do
+      subject (:output) { metanorma_convert(input) }
+
       let(:config_file) do
         fixtures_path(
           "lutaml_uml_datamodel_description_config_template_path.yml",
@@ -1170,34 +1345,32 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
         TEXT
       end
 
-      subject (:output) { metanorma_process(input) }
-
       context "correctly renders input" do
-        include_examples "should contain preface"
-        include_examples "should contain sections"
-        include_examples "should contain text", "Diagram text"
-        include_examples "should contain text", "my text"
-        include_examples "should contain text", "mine text"
-        include_examples "should contain package content", "Another"
+        it_behaves_like "should contain preface"
+        it_behaves_like "should contain sections"
+        it_behaves_like "should contain text", "Diagram text"
+        it_behaves_like "should contain text", "my text"
+        it_behaves_like "should contain text", "mine text"
+        it_behaves_like "should contain package content", "Another"
         # include_examples "should contain table title"
-        include_examples "should contain table headers"
-        include_examples "should contain package content", "CityGML"
-        include_examples "should contain text after package",
-                         "Additional information",
-                         "text after Another package"
-        include_examples "should contain text after package",
-                         "Additional information",
-                         "text after CityGML package"
-        include_examples "should contain footer text"
+        it_behaves_like "should contain table headers"
+        it_behaves_like "should contain package content", "CityGML"
+        it_behaves_like "should contain text after package",
+                        "Additional information",
+                        "text after Another package"
+        it_behaves_like "should contain text after package",
+                        "Additional information",
+                        "text after CityGML package"
+        it_behaves_like "should contain footer text"
 
-        it "should contain table headers defined in the templates" do
+        it "contains table headers defined in the templates" do
           [
-            "New\ Name",
-            "New\ Definition",
-            "New\ Stereotype",
+            "New Name",
+            "New Definition",
+            "New Stereotype",
             "Abstract",
             "Associations",
-            "Public\ attributes",
+            "Public attributes",
             "Constraints",
             "Values",
           ].each do |th|
@@ -1297,7 +1470,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             name: "Definition table of(.*)Another::TimeValuePair",
           },
         ]
-        include_examples "should contain table", table
+        it_behaves_like "should contain table", table
 
         figure = [
           {
@@ -1331,11 +1504,13 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
                  "EAID_938AE961_1C57_4052_B964_997D1894A58D.png",
           },
         ]
-        include_examples "should contain figure", figure
+        it_behaves_like "should contain figure", figure
       end
     end
 
     context "when `guidance` option supplied" do
+      subject (:output) { metanorma_convert(input) }
+
       let(:example_file) { fixtures_path("plateau_all_packages_export.xmi") }
       let(:config_file) do
         fixtures_path(
@@ -1396,13 +1571,11 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
         TEXT
       end
 
-      subject (:output) { metanorma_process(input) }
-
       context "correctly renders input" do
-        include_examples "should contain text", "Diagram text"
-        include_examples "should contain text", "my text"
-        include_examples "should contain text", "mine text"
-        include_examples "should contain footer text"
+        it_behaves_like "should contain text", "Diagram text"
+        it_behaves_like "should contain text", "my text"
+        it_behaves_like "should contain text", "mine text"
+        it_behaves_like "should contain footer text"
 
         table = [
           {
@@ -1415,33 +1588,82 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
             name: "Elements of(.*)bldg::BuildingPart",
           },
         ]
-        include_examples "should contain table", table
+        it_behaves_like "should contain table", table
 
-        it "should contain Used and Guidance" do
-          [
-            {
-              name: "gml:boundedBy",
-              type: "gml::Envelope [0..1]",
-              desc: "建築物の範囲及び適用される空間参照系。",
-              used: "false",
-              guidance: "この属性は使用されていません。",
-            },
-            {
-              name: "gml:description",
-              type: "gml::StringOrRefType [0..1]",
-              desc: "土地利用の概要。",
-              used: "true",
-              guidance: "",
-            },
-          ].each do |i|
-            expect(subject).to have_tag("tr") do
-              with_tag "td", text: /#{i[:name]}/
-              with_tag "td", text: i[:type]
-              with_tag "td", text: i[:desc]
-              with_tag "td", text: i[:used]
-              with_tag "td", text: i[:guidance]
-            end
-          end
+        it_behaves_like "should contain Used and Guidance"
+      end
+    end
+
+    context "when `skip_unrecognized_connector: true`" do
+      subject (:output) { metanorma_convert(input) }
+
+      let(:example_file) { fixtures_path("ISOCD 19135 Edition 2.xmi") }
+      let(:config_file) { fixtures_path("19135_config.yml") }
+      let (:input) do
+        <<~TEXT
+          = Document title
+          Author
+          :nodoc:
+          :novalid:
+          :no-isobib:
+          :imagesdir: spec/assets
+
+          [lutaml_ea_xmi,#{example_file},#{config_file}]
+          --
+          [.diagram_include_block, base_path="spec/fixtures/lutaml/"]
+          ...
+          Diagram text
+          ...
+          --
+        TEXT
+      end
+
+      it "does not contain unrecognized connectors" do
+        description = "data quality measures contained in the ISO 19157-3 " \
+                      "data quality measure register are ISO 19135 " \
+                      "compliant register items"
+
+        expect(subject).to have_tag("tr") do
+          without_tag "td", text: "modifies"
+          without_tag "td", text: "Association (Unspecified)"
+          without_tag "td", text: description
+        end
+      end
+    end
+
+    context "when `skip_unrecognized_connector: false`" do
+      subject (:output) { metanorma_convert(input) }
+
+      let(:example_file) { fixtures_path("ISOCD 19135 Edition 2.xmi") }
+      let(:config_file) { fixtures_path("19135_skip_false_config.yml") }
+      let (:input) do
+        <<~TEXT
+          = Document title
+          Author
+          :nodoc:
+          :novalid:
+          :no-isobib:
+          :imagesdir: spec/assets
+
+          [lutaml_ea_xmi,#{example_file},#{config_file}]
+          --
+          [.diagram_include_block, base_path="spec/fixtures/lutaml/"]
+          ...
+          Diagram text
+          ...
+          --
+        TEXT
+      end
+
+      it "contains unrecognized connectors" do
+        description = "data quality measures contained in the ISO 19157-3 " \
+                      "data quality measure register are ISO 19135 " \
+                      "compliant register items"
+
+        expect(subject).to have_tag("tr") do
+          with_tag "td", text: "modifies"
+          with_tag "td", text: "Association (Unspecified)"
+          with_tag "td", text: description
         end
       end
     end

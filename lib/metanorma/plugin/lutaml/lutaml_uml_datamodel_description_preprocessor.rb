@@ -3,12 +3,8 @@
 require "liquid"
 require "asciidoctor"
 require "asciidoctor/reader"
-require "lutaml"
 require "lutaml/uml"
-require "lutaml/xmi"
-require "metanorma/plugin/lutaml/utils"
-require "metanorma/plugin/lutaml/asciidoctor/preprocessor"
-require "metanorma/plugin/lutaml/lutaml_ea_xmi_base"
+require "ea/xmi"
 
 module Metanorma
   module Plugin
@@ -20,13 +16,13 @@ module Metanorma
         include LutamlEaXmiBase
 
         MACRO_REGEXP =
-          /\[lutaml_uml_datamodel_description,([^,]+),?(.+)?\]/.freeze
+          /\[lutaml_uml_datamodel_description,([^,]+),?(.+)?\]/
 
         private
 
         def parse_result_document(full_path, guidance)
-          ::Lutaml::XMI::Parsers::XML.serialize_xmi_to_liquid(
-            File.new(full_path, encoding: "UTF-8"),
+          ::Ea::Xmi::Parser.serialize_to_liquid(
+            full_path,
             guidance,
           )
         end

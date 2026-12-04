@@ -1,4 +1,8 @@
-{% assign root = klass.generalization %}
+{%- comment -%}
+parentless types (e.g. Union-stereotyped data types) carry no
+generalization: render the drop itself so members are not lost
+{%- endcomment -%}
+{%- assign root = klass.generalization | default: klass -%}
 
 {%- capture upper_klass_name -%}
 {{ root.general.upper_klass }}:{{ root.general.name }}
@@ -22,7 +26,7 @@ h| Stereotype 2+| {{ stereotype }}
 3+h| Inherited Properties
 h| Property Name h| Property Type and Multiplicity h| Definition
 {% for attr in root.inherited_props %}
-  {%- if attr.has_association? == false -%}
+  {%- unless attr.has_association? -%}
     {%- capture name_col -%}
       {{ attr.name_ns }}:{{ attr.name }}
       ({{ attr.gen_name }})
@@ -30,13 +34,14 @@ h| Property Name h| Property Type and Multiplicity h| Definition
     | {{ name_col | newline_to_br }}
     | {{ attr.type }} [{{ attr.cardinality.min }}..{{ attr.cardinality.max }}]
     | {{ attr.definition }}
-  {%- endif -%}
+  {%- endunless -%}
 {% endfor %}
 
 3+h| Self-defined Properties
 h| Property Name h| Property Type and Multiplicity h| Definition
-{% for attr in root.owned_props %}
-  {%- if attr.has_association? == false -%}
+{%- assign self_props = root.owned_props | default: root.owned_attributes -%}
+{% for attr in self_props %}
+  {%- unless attr.has_association? -%}
     {%- capture name_col -%}
       {{ attr.name_ns }}:{{ attr.name }}
       ({{ attr.gen_name }})
@@ -44,13 +49,13 @@ h| Property Name h| Property Type and Multiplicity h| Definition
     | {{ name_col | newline_to_br }}
     | {{ attr.type }} [{{ attr.cardinality.min }}..{{ attr.cardinality.max }}]
     | {{ attr.definition }}
-  {%- endif -%}
+  {%- endunless -%}
 {% endfor %}
 
 3+h| Properties Inherited from Association
 h| Property Name h| Property Type and Multiplicity h| Definition
 {% for attr in root.inherited_assoc_props %}
-  {%- if attr.has_association? == true -%}
+  {%- if attr.has_association? -%}
     {%- capture name_col -%}
       {{ attr.name_ns }}:{{ attr.name }}
       ({{ attr.gen_name }})
@@ -64,7 +69,7 @@ h| Property Name h| Property Type and Multiplicity h| Definition
 3+h| Properties Defined in Association
 h| Property Name h| Property Type and Multiplicity h| Definition
 {% for attr in root.assoc_props %}
-  {%- if attr.has_association? == true -%}
+  {%- if attr.has_association? -%}
     {%- capture name_col -%}
       {{ attr.name_ns }}:{{ attr.name }}
       ({{ attr.gen_name }})

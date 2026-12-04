@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-require "metanorma/plugin/lutaml/lutaml_diagram_base"
-
 module Metanorma
   module Plugin
     module Lutaml
-      class LutamlDiagramBlockMacro < ::Asciidoctor::Extensions::BlockMacroProcessor
+      class LutamlDiagramBlockMacro <
+        ::Asciidoctor::Extensions::BlockMacroProcessor
         include LutamlDiagramBase
 
         use_dsl

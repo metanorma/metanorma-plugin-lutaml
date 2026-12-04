@@ -1,0 +1,6 @@
+# gem "metanorma-standoc", github: "metanorma/metanorma-standoc", ref: "5ca49c85bbcc1422e48c4b625a66f7f026dc6832"
+gem "relaton", "~> 3.1.1"
+
+# lutaml-lml 0.1.5 adds Lutaml::Lml.parse + Formatter::Graphviz used by
+# the lutaml_diagram renderer; 0.1.1 (previously resolved) lacks them
+gem "lutaml-lml", ">= 0.1.5"

@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-require "metanorma/plugin/lutaml/lutaml_diagram_base"
-
 module Metanorma
   module Plugin
     module Lutaml
-      class LutamlEaDiagramBlockMacro < ::Asciidoctor::Extensions::BlockMacroProcessor
+      class LutamlEaDiagramBlockMacro <
+        ::Asciidoctor::Extensions::BlockMacroProcessor
         include LutamlDiagramBase
         include LutamlEaXmiBase
 
@@ -28,41 +27,45 @@ module Metanorma
         private
 
         def parse_result_document(full_path, guidance = nil)
-          ::Lutaml::XMI::Parsers::XML.serialize_xmi_to_liquid(
-            File.new(full_path, encoding: "UTF-8"),
+          ::Ea::Xmi::Parser.serialize_to_liquid(
+            full_path,
             guidance,
           )
         end
 
-        def get_original_document(parent, index = nil)
+        def get_original_document(parent, index = nil) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/PerceivedComplexity, Metrics/CyclomaticComplexity
           path = get_path_from_index(parent, index) if index
 
           if index && path
-            doc = lutaml_document_from_file_or_cache(
+            return lutaml_document_from_file_or_cache(
               parent.document, path,
               Metanorma::Plugin::Lutaml::Config::Root.new
             )
           end
 
-          doc ||= parent.document.attributes["lutaml_xmi_cache"].values.first
-          doc
-        end
-
-        def get_path_from_index(parent, index_name) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-          lutaml_xmi_index = parent.document
-            .attributes["lutaml_xmi_index"][index_name]
-
-          if lutaml_xmi_index.nil? || lutaml_xmi_index[:path].nil?
-            ::Metanorma::Util.log(
-              "[metanorma-plugin-lutaml] lutaml_xmi_index error: " \
-              "XMI index #{index_name} path not found!",
-              :error,
+          # get the first document from lutaml_xmi_cache
+          first_path = parent
+            .document.attributes["lutaml_xmi_cache"]&.keys&.first
+          if first_path
+            return lutaml_document_from_file_or_cache(
+              parent.document, first_path,
+              Metanorma::Plugin::Lutaml::Config::Root.new
             )
-
-            return nil
           end
 
-          lutaml_xmi_index[:path]
+          # get the first document from the first lutaml_xmi_index
+          first_index = parent
+            .document.attributes["lutaml_xmi_index"]&.keys&.first
+
+          return unless first_index
+
+          path_from_index = get_path_from_index(parent, first_index)
+          return unless path_from_index
+
+          lutaml_document_from_file_or_cache(
+            parent.document, path_from_index,
+            Metanorma::Plugin::Lutaml::Config::Root.new
+          )
         end
 
         def img_src_path(document, attrs, diagram)

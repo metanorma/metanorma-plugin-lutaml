@@ -1,25 +1,18 @@
-require "coradoc"
+# frozen_string_literal: true
 
 module Metanorma
   module Plugin
     module Lutaml
       module Liquid
         module CustomFilters
-          def html2adoc(input)
-            # Coradoc::ReverseAdoc.convert(input)
-            Coradoc::Input::Html.convert(input)
-          end
-
-          def interpolate(input)
-            sub = ::Liquid::Template.parse(input)
-            sub.render(@context)
-          end
-
-          def identify(input)
-            input.split(/(?=[A-Z])/).map(&:downcase).join("-")
-          end
         end
       end
     end
   end
 end
+
+require_relative "custom_filters/html2adoc"
+require_relative "custom_filters/values"
+require_relative "custom_filters/replace_regex"
+require_relative "custom_filters/loadfile"
+require_relative "custom_filters/file_exist"
