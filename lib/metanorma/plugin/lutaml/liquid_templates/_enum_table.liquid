@@ -5,15 +5,15 @@
 
 [cols="29,195,535"]
 |===
-3+^h| Enumeration: {{ enum.name }}
-3+| Definition: {{ enum.definition }}
-3+| Subtype of: {{ enum.subtype_of }}
-3+| Stereotypes: {{ enum_stereotype }}
+3+^h| {{ labels.enumeration | default: 'Enumeration' }}: {{ enum.name }}
+3+| {{ labels.definition | default: 'Definition' }}: {{ enum.definition }}
+3+| {{ labels.subtype_of | default: 'Subtype of' }}: {{ enum.subtype_of }}
+3+| {{ labels.stereotypes | default: 'Stereotypes' }}: {{ enum_stereotype }}
 
 {% if enum.values.size > 0 %}
 {% assign code_num = 0 %}
 
-h| Code h| Value h| Definition
+h| {{ labels.code | default: 'Code' }} h| {{ labels.value | default: 'Value' }} h| {{ labels.definition | default: 'Definition' }}
 
 {% for value in enum.values %}
 {% assign code_num = code_num | plus: 1 %}

@@ -95,6 +95,18 @@ RSpec.describe Metanorma::Plugin::Lutaml::Config::Root do
       expect(test_subject.skip_unrecognized_connector).to be(true)
     end
 
+    it "parses optional language and i18n_file" do
+      updated_yaml = <<~YAML
+        #{yaml}
+        language: zh
+        i18n_file: locales/custom.yml
+      YAML
+
+      test_subject = described_class.from_yaml(updated_yaml)
+      expect(test_subject.language).to eq("zh")
+      expect(test_subject.i18n_file).to eq("locales/custom.yml")
+    end
+
     it "contains packages with skip_tables" do
       subject.packages.each do |package|
         if package.name == "Wrapper nested package"

@@ -67,13 +67,13 @@
 {% endfor %}
 {% endif %}
 
-.Metadata of {{ package.name }} {% if package.stereotype %}(«{{package.stereotype}}»){% endif %}
+{% capture package_stereotype_suffix %}{% if package.stereotype %}(«{{package.stereotype}}»){% endif %}{% endcapture %}.{{ labels.metadata_of | default: 'Metadata of %name% %stereotype%' | replace: '%name%', package.name | replace: '%stereotype%', package_stereotype_suffix }}
 [cols="1a,4a"]
 |===
 
-h|Description:    | {{ package.definition | replace: '|', '\|' | html2adoc }}
-h|Parent package: | {{ context.name }}
-h|Stereotype:     | {% if package.stereotype %}«{{package.stereotype}}»{% else %}None{% endif %}
+h|{{ labels.description | default: 'Description' }}:    | {{ package.definition | replace: '|', '\|' | html2adoc }}
+h|{{ labels.parent_package | default: 'Parent package' }}: | {{ context.name }}
+h|{{ labels.stereotype | default: 'Stereotype' }}:     | {% if package.stereotype %}«{{package.stereotype}}»{% else %}None{% endif %}
 
 |===
 
@@ -139,16 +139,16 @@ None.
 [[section-{{ data_type.xmi_id }}]]
 {{equalsigns}}== {{ data_type.name }}
 
-.Metadata of {{ data_type.name }} {% if data_type.stereotype %}(«{{data_type.stereotype}}»){% endif %}
+{% capture data_type_stereotype_suffix %}{% if data_type.stereotype %}(«{{data_type.stereotype}}»){% endif %}{% endcapture %}.{{ labels.metadata_of | default: 'Metadata of %name% %stereotype%' | replace: '%name%', data_type.name | replace: '%stereotype%', data_type_stereotype_suffix }}
 [cols="1a,4a"]
 |===
-h|Definition:  | {{ data_type.definition | replace: '|', '\|' | html2adoc }}
-h|Subclass of: | {% if generalizations.size > 0 %}{{ generalizations }}{% else %}None{% endif %}
-h|Stereotype:  | {% if data_type.stereotype %}«{{data_type.stereotype}}»{% else %}None{% endif %}
+h|{{ labels.definition | default: 'Definition' }}:  | {{ data_type.definition | replace: '|', '\|' | html2adoc }}
+h|{{ labels.subclass_of | default: 'Subclass of' }}: | {% if generalizations.size > 0 %}{{ generalizations }}{% else %}None{% endif %}
+h|{{ labels.stereotype | default: 'Stereotype' }}:  | {% if data_type.stereotype %}«{{data_type.stereotype}}»{% else %}None{% endif %}
 
 {% if data_type.constraints.size > 0 %}
 {% for constraint in data_type.constraints %}
-h| Constraint:
+h| {{ labels.constraint | default: 'Constraint' }}:
 | `{{ constraint.body }}`:
 
 [source,ocl,%unnumbered]
@@ -175,10 +175,10 @@ h| Constraint:
 {% assign associations_stripped = rendered_associations | strip_newlines | strip %}
 
 {% if associations_stripped.size > 0 %}
-.Associations of {{ data_type.name }} ({{ data_type.stereotype }})
+.{{ labels.associations_of | default: 'Associations of %name% (%stereotype%)' | replace: '%name%', data_type.name | replace: '%stereotype%', data_type.stereotype }}
 [cols="15a,20a,60a",options="header"]
 |===
-| Role name | Target class and multiplicity | Definition
+| {{ labels.role_name | default: 'Role name' }} | {{ labels.target_class_and_multiplicity | default: 'Target class and multiplicity' }} | {{ labels.definition | default: 'Definition' }}
 
 {{ rendered_associations }}
 
@@ -187,10 +187,10 @@ h| Constraint:
 {% endif %}
 
 {% if data_type.attributes.size > 0 %}
-.Attributes of {{ data_type.name }} ({{ data_type.stereotype }})
+.{{ labels.attributes_of | default: 'Attributes of %name% (%stereotype%)' | replace: '%name%', data_type.name | replace: '%stereotype%', data_type.stereotype }}
 [cols="15a,20a,60a",options="header"]
 |===
-| Attribute | Value type and multiplicity | Definition
+| {{ labels.attribute | default: 'Attribute' }} | {{ labels.value_type_and_multiplicity | default: 'Value type and multiplicity' }} | {{ labels.definition | default: 'Definition' }}
 
 {% for attr in data_type.attributes %}
 {% capture cardinality %}&#91;{% case attr.cardinality.min %}{% when 'C' %}0{% when 'M' %}1{% else %}{{ attr.cardinality.min }}{% endcase %}..{{ attr.cardinality.max }}&#93;{% endcapture %}
@@ -203,7 +203,7 @@ h| Constraint:
 
 [NOTE,keep-separate=true]
 ====
-Unless otherwise specified, all attributes and role names have the stereotype
+{{ labels.property_stereotype_note | default: 'Unless otherwise specified, all attributes and role names have the stereotype' }}
 «Property».
 ====
 {% endif %}
@@ -220,18 +220,18 @@ None.
 [[section-{{ enum.xmi_id }}]]
 {{equalsigns}}== {{ enum.name }}
 
-.Metadata of {{ enum.name }} (Enumeration)
+.{{ labels.metadata_of_enumeration | default: 'Metadata of %name% (Enumeration)' | replace: '%name%', enum.name }}
 [cols="1a,4a"]
 |===
-h|Definition: | {{ enum.definition | replace: '|', '\|' | html2adoc }}
-h|Stereotype: | «Enumeration»
+h|{{ labels.definition | default: 'Definition' }}: | {{ enum.definition | replace: '|', '\|' | html2adoc }}
+h|{{ labels.stereotype | default: 'Stereotype' }}: | «Enumeration»
 |===
 
 {% if enum.values.size > 0 %}
-.Values of {{ enum.name }} (Enumeration)
+.{{ labels.values_of_enumeration | default: 'Values of %name% (Enumeration)' | replace: '%name%', enum.name }}
 [cols="1a,4a",options="header"]
 |===
-| Literal value | Definition
+| {{ labels.literal_value | default: 'Literal value' }} | {{ labels.definition | default: 'Definition' }}
 
 {% for val in enum.values %}
 | {{ val.name }}

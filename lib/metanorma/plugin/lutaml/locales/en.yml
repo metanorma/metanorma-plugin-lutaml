@@ -1,0 +1,43 @@
+name: Name
+definition: Definition
+description: Description
+type: Type
+stereotype: Stereotype
+stereotypes: Stereotypes
+parent_package: Parent package
+subclass_of: Subclass of
+subtype_of: Subtype of
+inherits_from: Inherits from
+inheritance_from: Inheritance from
+generalization_of: Generalization of
+abstract: Abstract
+associations: Associations
+attributes: Attributes
+public_attributes: Public attributes
+constraints: Constraints
+constraint: Constraint
+values: Values
+role_name: Role name
+target_class_and_multiplicity: Target class and multiplicity
+attribute: Attribute
+value_type_and_multiplicity: Value type and multiplicity
+literal_value: Literal value
+property_stereotype_note: Unless otherwise specified, all attributes and role names have the stereotype
+metadata_of: "Metadata of %name% %stereotype%"
+metadata_of_enumeration: "Metadata of %name% (Enumeration)"
+associations_of: "Associations of %name% (%stereotype%)"
+attributes_of: "Attributes of %name% (%stereotype%)"
+values_of_enumeration: "Values of %name% (Enumeration)"
+classes_defined_in: "Classes defined in %name% (%stereotype%)"
+entities_defined_in: "%type% defined in %name% (%stereotype%)"
+definition_of_type: Definition of Type
+upper_type: Upper Type
+inherited_properties: Inherited Properties
+self_defined_properties: Self-defined Properties
+properties_inherited_from_association: Properties Inherited from Association
+properties_defined_in_association: Properties Defined in Association
+property_name: Property Name
+property_type_and_multiplicity: Property Type and Multiplicity
+enumeration: Enumeration
+code: Code
+value: Value

@@ -4,20 +4,20 @@
 {{equalsigns}} {{ klass.name }}
 {%comment%}(inside class: depth is {{ depth }}, equalsigns {{equalsigns}}){%endcomment%}
 
-.Metadata of {{ klass.name }} {% if klass.stereotype %}(«{{klass.stereotype}}»){% endif %}
+{% capture klass_stereotype_suffix %}{% if klass.stereotype %}(«{{klass.stereotype}}»){% endif %}{% endcapture %}.{{ labels.metadata_of | default: 'Metadata of %name% %stereotype%' | replace: '%name%', klass.name | replace: '%stereotype%', klass_stereotype_suffix }}
 [cols="1a,4a"]
 |===
-h| Definition:
+h| {{ labels.definition | default: 'Definition' }}:
 |
 {% if klass.definition %}
 {{ klass.definition | replace: '|', '\|' | html2adoc }}
 {% endif %}
 
-h| Subclass of:
+h| {{ labels.subclass_of | default: 'Subclass of' }}:
 |
 {% if generalizations.size > 0 %}{{ generalizations }}{% else %}None{% endif %}
 
-h| Stereotype:
+h| {{ labels.stereotype | default: 'Stereotype' }}:
 |
 {% if klass.stereotype %}
 «{{ klass.stereotype }}»
@@ -27,7 +27,7 @@ None
 
 {% if klass.constraints.size > 0 %}
 {% for constraint in klass.constraints %}
-h| Constraint:
+h| {{ labels.constraint | default: 'Constraint' }}:
 | `{{ constraint.body }}`:
 
 [source,ocl,%unnumbered]
@@ -53,10 +53,10 @@ h| Constraint:
 {% assign associations_stripped = rendered_associations | strip_newlines | strip %}
 
 {% if associations_stripped.size > 0 %}
-.Associations of {{ klass.name }} ({{ klass.stereotype }})
+.{{ labels.associations_of | default: 'Associations of %name% (%stereotype%)' | replace: '%name%', klass.name | replace: '%stereotype%', klass.stereotype }}
 [cols="15a,20a,60a",options="header"]
 |===
-| Role name | Target class and multiplicity | Definition
+| {{ labels.role_name | default: 'Role name' }} | {{ labels.target_class_and_multiplicity | default: 'Target class and multiplicity' }} | {{ labels.definition | default: 'Definition' }}
 
 {{ rendered_associations }}
 
@@ -65,10 +65,10 @@ h| Constraint:
 {% endif %}
 
 {% if klass.attributes.size > 0 %}
-.Attributes of {{ klass.name }} ({{klass.stereotype}})
+.{{ labels.attributes_of | default: 'Attributes of %name% (%stereotype%)' | replace: '%name%', klass.name | replace: '%stereotype%', klass.stereotype }}
 [cols="15a,20a,60a",options="header"]
 |===
-| Attribute | Value type and multiplicity | Definition
+| {{ labels.attribute | default: 'Attribute' }} | {{ labels.value_type_and_multiplicity | default: 'Value type and multiplicity' }} | {{ labels.definition | default: 'Definition' }}
 
 {% for attr in klass.attributes %}
 {% capture cardinality %}&#91;{% case attr.cardinality.min %}{% when 'C' %}0{% when 'M' %}1{% else %}{{ attr.cardinality.min }}{% endcase %}..{{ attr.cardinality.max }}&#93;{% endcapture %}
@@ -81,7 +81,7 @@ h| Constraint:
 
 [NOTE,keep-separate=true]
 ====
-Unless otherwise specified, all attributes and role names have the stereotype
+{{ labels.property_stereotype_note | default: 'Unless otherwise specified, all attributes and role names have the stereotype' }}
 «Property».
 ====
 {% endif %}

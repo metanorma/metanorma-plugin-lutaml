@@ -721,6 +721,16 @@ elements.  You can use `ea_extension` to load the definition of these elements
 in XML format (`CityGML_MDG_Technology.xml`) in order to resolve them.  The
 location of the xml files is relative to the config YAML file.
 
+* `language` - optional, language tag for localized template labels (for
+example `en` or `zh`; regional tags such as `zh-CN` fall back to their primary
+subtag). When omitted, the document's `:language:` attribute is used, falling
+back to English (`en`).
+
+* `i18n_file` - optional, path to a YAML file (relative to the document) whose
+key/value pairs override individual labels from the selected locale. Both
+`language` and `i18n_file` are also supported as attributes on
+`lutaml_klass_table` and `lutaml_enum_table`.
+
 Usage with command:
 
 [source,adoc]

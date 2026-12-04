@@ -17,14 +17,14 @@ generalization: render the drop itself so members are not lost
 
 [cols="1a,1a,2a"]
 |===
-| Definition of Type
+| {{ labels.definition_of_type | default: 'Definition of Type' }}
 2+| {{ root.definition }}
 
-h| Upper Type 2+| {{ upper_klass_name }}
-h| Stereotype 2+| {{ stereotype }}
+h| {{ labels.upper_type | default: 'Upper Type' }} 2+| {{ upper_klass_name }}
+h| {{ labels.stereotype | default: 'Stereotype' }} 2+| {{ stereotype }}
 
-3+h| Inherited Properties
-h| Property Name h| Property Type and Multiplicity h| Definition
+3+h| {{ labels.inherited_properties | default: 'Inherited Properties' }}
+h| {{ labels.property_name | default: 'Property Name' }} h| {{ labels.property_type_and_multiplicity | default: 'Property Type and Multiplicity' }} h| {{ labels.definition | default: 'Definition' }}
 {% for attr in root.inherited_props %}
   {%- unless attr.has_association? -%}
     {%- capture name_col -%}
@@ -37,8 +37,8 @@ h| Property Name h| Property Type and Multiplicity h| Definition
   {%- endunless -%}
 {% endfor %}
 
-3+h| Self-defined Properties
-h| Property Name h| Property Type and Multiplicity h| Definition
+3+h| {{ labels.self_defined_properties | default: 'Self-defined Properties' }}
+h| {{ labels.property_name | default: 'Property Name' }} h| {{ labels.property_type_and_multiplicity | default: 'Property Type and Multiplicity' }} h| {{ labels.definition | default: 'Definition' }}
 {%- assign self_props = root.owned_props | default: root.owned_attributes -%}
 {% for attr in self_props %}
   {%- unless attr.has_association? -%}
@@ -52,8 +52,8 @@ h| Property Name h| Property Type and Multiplicity h| Definition
   {%- endunless -%}
 {% endfor %}
 
-3+h| Properties Inherited from Association
-h| Property Name h| Property Type and Multiplicity h| Definition
+3+h| {{ labels.properties_inherited_from_association | default: 'Properties Inherited from Association' }}
+h| {{ labels.property_name | default: 'Property Name' }} h| {{ labels.property_type_and_multiplicity | default: 'Property Type and Multiplicity' }} h| {{ labels.definition | default: 'Definition' }}
 {% for attr in root.inherited_assoc_props %}
   {%- if attr.has_association? -%}
     {%- capture name_col -%}
@@ -66,8 +66,8 @@ h| Property Name h| Property Type and Multiplicity h| Definition
   {%- endif -%}
 {% endfor %}
 
-3+h| Properties Defined in Association
-h| Property Name h| Property Type and Multiplicity h| Definition
+3+h| {{ labels.properties_defined_in_association | default: 'Properties Defined in Association' }}
+h| {{ labels.property_name | default: 'Property Name' }} h| {{ labels.property_type_and_multiplicity | default: 'Property Type and Multiplicity' }} h| {{ labels.definition | default: 'Definition' }}
 {% for attr in root.assoc_props %}
   {%- if attr.has_association? -%}
     {%- capture name_col -%}

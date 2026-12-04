@@ -8,26 +8,26 @@
 [width="100%",cols="a,a,a,a,a,a,a,a"]
 |===
 
-h|Name: 7+| {{ klass.name }}
+h|{{ labels.name | default: 'Name' }}: 7+| {{ klass.name }}
 
-h|Definition: 7+| {{ klass.definition | html2adoc }}
+h|{{ labels.definition | default: 'Definition' }}: 7+| {{ klass.definition | html2adoc }}
 
-h|Stereotype: 7+| {{ klass.stereotype | default: 'interface' }}
+h|{{ labels.stereotype | default: 'Stereotype' }}: 7+| {{ klass.stereotype | default: 'interface' }}
 
 {% assign inherited = klass.associations | where: "member_end_type", "inheritance" %}
 {% if inherited.size > 0 %}
-h|Inheritance from: 7+| {{ inherited | map: 'member_end' | join: ", " }}
+h|{{ labels.inheritance_from | default: 'Inheritance from' }}: 7+| {{ inherited | map: 'member_end' | join: ", " }}
 {% endif %}
 
 {% assign generalizations = klass.associations | where: "member_end_type", "generalization" %}
 {% if generalizations.size > 0 %}
-h|Generalization of: 7+| {{ generalizations | map: 'member_end' | join: ", " }}
+h|{{ labels.generalization_of | default: 'Generalization of' }}: 7+| {{ generalizations | map: 'member_end' | join: ", " }}
 {% endif %}
 
-h|Abstract: 7+| {% if klass.is_abstract %}True{% else %}False{% endif %}
+h|{{ labels.abstract | default: 'Abstract' }}: 7+| {% if klass.is_abstract %}True{% else %}False{% endif %}
 {% assign aggregations = klass.associations | where: "member_end_type", "aggregation" %}
 {% if aggregations.size > 0 %}
-.{{aggregations.size | plus: 1}}+h|Associations:
+.{{aggregations.size | plus: 1}}+h|{{ labels.associations | default: 'Associations' }}:
 4+| _Association with_
 | _Obligation_
 | _Maximum occurrence_
@@ -41,13 +41,13 @@ h|Abstract: 7+| {% if klass.is_abstract %}True{% else %}False{% endif %}
 
 {% endfor %}
 {% else %}
-h| Associations: 7+| (none)
+h| {{ labels.associations | default: 'Associations' }}: 7+| (none)
 {% endif %}
 
 {% if klass.attributes.size > 0 %}
-.{{klass.attributes.size | plus: 1}}+h| Values:
-| _Name_
-6+| _Definition_
+.{{klass.attributes.size | plus: 1}}+h| {{ labels.values | default: 'Values' }}:
+| _{{ labels.name | default: 'Name' }}_
+6+| _{{ labels.definition | default: 'Definition' }}_
 
 {% for value in klass.attributes %}
 | {{value.name}}
@@ -55,7 +55,7 @@ h| Associations: 7+| (none)
 
 {% endfor %}
 {% else %}
-h| Values:
+h| {{ labels.values | default: 'Values' }}:
 7+| (none)
 {% endif %}
 

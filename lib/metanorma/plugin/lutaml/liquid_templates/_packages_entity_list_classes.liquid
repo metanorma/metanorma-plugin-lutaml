@@ -1,7 +1,7 @@
-.{{ type }} defined in {{ package.name }} ({{ package.stereotype }})
+.{{ labels.entities_defined_in | default: '%type% defined in %name% (%stereotype%)' | replace: '%type%', type | replace: '%name%', package.name | replace: '%stereotype%', package.stereotype }}
 [cols="2a,6a",options="header"]
 |===
-|Name |Description
+|{{ labels.name | default: 'Name' }} |{{ labels.description | default: 'Description' }}
 
 {% for klass in classes %}
 | <<section-{{ klass.xmi_id }},{{ klass.name }}>> «{{ klass.stereotype | default: "Enumeration" }}»
