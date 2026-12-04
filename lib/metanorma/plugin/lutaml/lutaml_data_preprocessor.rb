@@ -69,6 +69,7 @@ module Metanorma
         end
 
         def load_lutaml_file(_document, file_path, _options)
+          require "lutaml/lml"
           ::Lutaml::Lml.parse_document(File.new(file_path, encoding: "UTF-8"))
         end
 

@@ -4,7 +4,11 @@ Encoding.default_internal = Encoding::UTF_8
 source "https://rubygems.org"
 git_source(:github) { |repo| "https://github.com/#{repo}" }
 
-gemspec
+# Root-level glob: bundler's path-source default ({,*,*/*}.gemspec) also
+# matches nested gemspecs, and its deepest-first index lets a git
+# worktree checkout override the root gem's spec — loading stale code
+# from inside the repo (the ea gem hit exactly this).
+gemspec glob: "*.gemspec"
 
 begin
   eval_gemfile("Gemfile.devel")
@@ -32,7 +36,8 @@ gem "leptris", ">= 1.9.386"
 
 # pre-release line pins (see metanorma release wave)
 gem "isodoc", github: "metanorma/isodoc", branch: "main"
-gem "metanorma-standoc", github: "metanorma/metanorma-standoc", branch: "main"
+gem "metanorma-standoc", "~> 3.5.42"
+gem "suma", github: "metanorma/suma", branch: "main"
 # standoc main (>= 3.5.1.pre.alpha.2) floors metanorma-document at
 # 0.5.2.pre.alpha.1 (SvgmapElement, metanorma-standoc#1303); main carries it
 gem "metanorma-document", github: "metanorma/metanorma-document", branch: "main"

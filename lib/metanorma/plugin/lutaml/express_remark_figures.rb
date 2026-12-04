@@ -45,12 +45,15 @@ module Metanorma
       # still surface loudly.
       module ExpressRemarkFigures
         # A bare relative image macro: `image::name.svg[]`. Absolute
-        # paths, URLs, data URIs, liquid references and macros carrying
-        # an attribute list stay as written.
+        # paths, URLs, data URIs and liquid references stay as written.
         # An optional attribute list is allowed: the WG12 remark figures
         # carry captions (`image::images/x.svg[EXPRESS-G diagram]`), and
-        # the empty-list-only form skipped them silently (#371).
-        IMAGE_MACRO_REGEXP = /\Aimage::([^:\s{}]+)\[[^\]]*\]\s*\z/
+        # the empty-list-only form skipped them silently (#371). The
+        # trailing-glued list-continuation form (`image::name.svg[]+`,
+        # iso-10303#862) matches too — its figure stages like any other
+        # and the line re-emits with the `+` on its own line, the form
+        # asciidoctor parses as an image block joining the next line.
+        IMAGE_MACRO_REGEXP = /\Aimage::([^:\s{}]+)\[[^\]]*\]\+?\s*\z/
 
         # An imagesdir attribute entry; the bang form unsets. The LAST
         # entry in the source is the one in force where the member
@@ -135,10 +138,27 @@ module Metanorma
           # joined the way expressir's remark formatter joins them --
           # while the model-level methods keep the source listing
           # printing the macros as written.
+          #
+          # The continuation forms normalize here too (iso-10303#862):
+          # WG 12 remark sources glue the asciidoctor list-continuation
+          # onto the macro line (`image::x.gif[]+`, joining the following
+          # prose) and precede macros with a bare `+` (attaching the
+          # figure to the item). Both are valid constructs when they
+          # reach asciidoctor intact, but the glued form parses as
+          # paragraph text and the blank-line separation below cuts a
+          # directly-preceding `+` off its figure - the four
+          # kinematic_structure_schema figure constructs printed as
+          # literal macro text. The glued `+` moves to its own line
+          # (image block, then the continuation joining the next line),
+          # and a `+` kept directly before its figure stays attached.
           def to_s
             remarks.join("\n")
               .gsub(/^[ \t]+(?=image::)/, "")
+              .gsub(/^image::([^:\s{}]+\[[^\]]*\])\+/) do
+                "#{Regexp.last_match(1)}\n+"
+              end
               .gsub(/^(?!$)(image::)/) { "\n\n#{Regexp.last_match(1)}" }
+              .gsub(/\+\n\n+(?=image::)/, "+\n")
           end
         end
 
@@ -195,9 +215,24 @@ module Metanorma
             match = IMAGE_MACRO_REGEXP.match(line) or return line
             before = @errors.length
             final = final_target(match[1])
-            return @errors[before..].join("\n") if final.nil? && @errors.length > before
+            if final.nil? && @errors.length > before
+              return @errors[before..].join("\n")
+            end
 
-            return line if final == match[1]
+            emit_rewrite(line, match[1], final)
+          end
+
+          # The rewritten line: a glued continuation re-emits with the
+          # `+` on its own line (the construct renders as an image
+          # joining the next line instead of literal paragraph text,
+          # #862); a line whose figure already stands staged keeps as
+          # written; anything else rewrites the target to the staged
+          # form.
+          def emit_rewrite(line, target, final)
+            return "#{line[/\Aimage::/]}#{final}[]\n+\n" if
+              line.match?(/\]\+\s*\z/)
+
+            return line if final == target
 
             trailing = line.length - line.rstrip.length
             suffix = trailing.positive? ? line[-trailing, trailing] : ""
@@ -210,15 +245,19 @@ module Metanorma
 
             file = File.expand_path(target, @schema_directory.to_s)
             unless File.file?(file)
+              # An already-resolved line fed back on a second pass
+              # (metanorma-plugin-lutaml#388) stands staged: pass it
+              # through unchanged instead of erroring.
+              return target if File.file?(File.join(@imagesdir_directory,
+                                                    target))
+
               # A missing figure must NOT reach asciidoctor as a broken
               # image macro — metanorma's image-existence check then
               # FATALs the whole build (#371). Emit a visible, localized
               # error line in its place: what was expected, where it was
               # looked for.
-              @errors << (
-                "[EXPRESS-G figure error] '#{target}' not found beside " \
-                "the schema (looked in '#{@schema_directory}')"
-              )
+              @errors << "[EXPRESS-G figure error] '#{target}' not found beside " \
+                         "the schema (looked in '#{@schema_directory}')"
               return
             end
 
@@ -227,7 +266,7 @@ module Metanorma
               return target if FileUtils.identical?(file, staged)
 
               unique = File.join(@imagesdir_directory,
-                                 Digest::SHA256.hexdigest(file)[0, 12],
+                                 Digest::SHA256.file(file).hexdigest[0, 12],
                                  target)
               return target if File.file?(unique)
 
@@ -251,10 +290,18 @@ module Metanorma
           def flat_target(target)
             file = File.expand_path(target, @schema_directory.to_s)
             unless File.file?(file)
-              @errors << (
-                "[EXPRESS-G figure error] '#{target}' not found beside " \
-                "the schema (looked in '#{@schema_directory}')"
-              )
+              # A second pass may feed this resolver its own output -
+              # the flat name, or the digest-qualified form (#388).
+              # Both stand staged after the first pass; pass them
+              # through unchanged.
+              flat = File.basename(target)
+              return flat if target == flat &&
+                File.file?(File.join(@imagesdir_directory, flat))
+              return target if File.file?(File.join(@imagesdir_directory,
+                                                    target))
+
+              @errors << "[EXPRESS-G figure error] '#{target}' not found beside " \
+                         "the schema (looked in '#{@schema_directory}')"
               return
             end
 
@@ -263,7 +310,7 @@ module Metanorma
             if File.file?(staged)
               return flat if FileUtils.identical?(file, staged)
 
-              digest = Digest::SHA256.hexdigest(file)[0, 12]
+              digest = Digest::SHA256.file(file).hexdigest[0, 12]
               unique = File.join(digest, flat)
               staged_unique = File.join(@imagesdir_directory, unique)
               return unique if File.file?(staged_unique)

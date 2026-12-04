@@ -43,24 +43,6 @@ module Metanorma
           end
         end
 
-        # Keep the pre-split remarks surface used by existing templates and
-        # promoted prose. Placed comments retain their source-only placement.
-        def self.schema_remarks(schema)
-          remarks = schema.remarks.to_a
-          remarks + schema_tail_remarks(schema)
-            .reject { |text| remarks.include?(text) }
-        end
-
-        def self.schema_tail_remarks(schema)
-          return [] unless schema.respond_to?(:untagged_remarks)
-
-          Array(schema.untagged_remarks).filter_map do |remark|
-            next if remark.respond_to?(:placement) && remark.placement
-
-            remark.text if remark.tail?
-          end
-        end
-
         # Prints one source format of a decorated schema: the format runs
         # without the promoted prose item (so expressir >= 2.4.59, which
         # formats remark_items, does not double-print it), and the prose
@@ -99,16 +81,10 @@ module Metanorma
 
           def format_without_prose
             items = @schema.remark_items
-            remarks = @schema.remarks
             @schema.remark_items = items - [@prose]
-            # Recent Expressir formatters print the schema's own remarks
-            # independently of remark_items. Suppress both copies while
-            # formatting, then splice the promoted prose at the head.
-            @schema.remarks = []
-            @format.call.to_s
+            @format.call(@schema).to_s
           ensure
             @schema.remark_items = items
-            @schema.remarks = remarks
           end
         end
 
@@ -122,28 +98,21 @@ module Metanorma
           end
 
           def decorate_remarks(options)
-            expose_schema_tail_remarks
             prose = promote_schema_prose
             stash_figure_remarks(options)
-            # The spliced prose blocks are built here, after the figure
-            # rewrite, so they print the resolved targets — and rebuilt
-            # on every decoration, so a process rendering several
-            # documents off one index prints each document's own
-            # resolution rather than the first document's (#381).
-            hide_from_source_formats(prose) if prose
+            # The document faces are installed for every decorated schema:
+            # figures ride remark items regardless of whether schema-level
+            # prose exists, and expressir's own faces strip remarks since
+            # 2.4.89. The spliced prose blocks are built after the figure
+            # rewrite so they print the resolved targets — and rebuilt on
+            # every decoration, so a process rendering several documents
+            # off one index prints each document's own resolution rather
+            # than the first document's (#381).
+            install_document_faces
+            splice_schema_prose(prose) if prose
           end
 
           private
-
-          # Expressir now stores untagged END_SCHEMA comments separately.
-          # Preserve the legacy template-facing remarks array.
-          def expose_schema_tail_remarks
-            return unless @model.is_a?(Expressir::Model::Declarations::Schema)
-
-            @model.class.ensure_liquid_registered!
-            drop = @model.class.base_drop_class
-            drop.include(SchemaRemarks) unless drop.include?(SchemaRemarks)
-          end
 
           # A bare (*"Schema_name" ...*) remark is the schema-level prose:
           # expressir models it in Schema#remarks, not as a RemarkItem, so
@@ -164,32 +133,54 @@ module Metanorma
             items = @model.remark_items.to_a
             existing = items.find { |ri| ri.id == @model.id }
             return existing if existing
-
-            remarks = ExpressRemarkAdapter.schema_remarks(@model)
-            return if remarks.empty?
+            return if @model.remarks.to_a.empty?
 
             prose = Expressir::Model::Declarations::RemarkItem.new(
               id: @model.id,
-              remarks: remarks,
+              remarks: @model.remarks.dup,
             )
             @model.remark_items = [prose] + items
             prose
           end
 
-          # Each format is still computed lazily and memoized by expressir;
-          # it just runs without the promoted item in remark_items. The
-          # prose block itself is formatted per render by the splicer.
-          def hide_from_source_formats(prose)
-            SOURCE_FORMATS.each do |name|
-              splice_prose_into_format(name, prose)
+          # The faces render per call. The plain face must reach the
+          # model's expressir memo through the CLASS method — binding
+          # `formatted` off the instance would resolve through the
+          # singleton these very definitions install and recurse — so
+          # it is bound from the class hierarchy instead.
+          def document_faces
+            class_formatted = @model.class
+              .instance_method(:formatted).bind(@model)
+            {
+              formatted: ->(_schema) { class_formatted.call },
+              formatted_hyperlinked: ->(schema) do
+                DocumentSourceFormatter.format(schema)
+              end,
+              formatted_hyperlinked_adoc: ->(schema) do
+                ExpressRemarkAdapter.hyperlinked_adoc(schema)
+              end,
+            }
+          end
+
+          # The faces are Schema-level (only Schema carries the formatted
+          # methods); child-model decorations install nothing.
+          def install_document_faces
+            return unless @model.is_a?(Expressir::Model::Declarations::Schema)
+
+            document_faces.each do |name, face|
+              @model.define_singleton_method(name) { face.call(self) }
             end
           end
 
-          def splice_prose_into_format(name, prose)
-            format = @model.method(name)
-            splicer = ProseSplicer.new(@model, format, prose, name)
-
-            @model.define_singleton_method(name) { splicer.call }
+          # The splicer reprints each face without the promoted prose
+          # item and splices the prose block back right after the
+          # SCHEMA line — its standard position — so the listing shows
+          # the resolved prose exactly once.
+          def splice_schema_prose(prose)
+            document_faces.each do |name, face|
+              splicer = ProseSplicer.new(@model, face, prose, name)
+              @model.define_singleton_method(name) { splicer.call }
+            end
           end
 
           # Stages the schema's EXPRESS-G figures into the directory the
@@ -286,13 +277,28 @@ module Metanorma
         end
 
         class RepoAdapter < Base
+          # Decorating a schema stages its EXPRESS-G figures into the
+          # document's image folder. A block that selects the schemas it
+          # covers (config_yaml) renders only those (ordered_schemas), so
+          # only those are decorated: decorating the whole index copied
+          # every figure of every indexed schema into the folder.
           def decorate_remarks(options)
+            selected = options["selected_schemas"]
             @model.schemas.each do |schema|
+              next if selected && !selected_schema?(schema, selected)
+
               ExpressRemarkAdapter.for(schema).decorate_remarks(options)
             end
           end
 
           private
+
+          # The match reorder_schemas uses for the rendered selection.
+          def selected_schema?(schema, selected)
+            selected.any? do |name|
+              schema.id == name || schema.file_basename == name
+            end
+          end
 
           # NO document-level imagesdir here: metanorma's figure
           # absolutization joins document.attributes["imagesdir"] with
@@ -318,12 +324,6 @@ module Metanorma
 
         class ModelAdapter < Base; end
 
-        module SchemaRemarks
-          def remarks
-            ExpressRemarkAdapter.schema_remarks(@object)
-          end
-        end
-
         class NullAdapter
           def initialize(_model); end
 
@@ -332,16 +332,73 @@ module Metanorma
           def decorate_remarks(_options); end
         end
 
-        SOURCE_FORMATS = %i[
-          formatted formatted_hyperlinked formatted_hyperlinked_adoc
-        ].freeze
+        # Document faces for decorated schemas. expressir 2.4.89's
+        # prebuilt SourceFormatter/AdocSourceFormatter faces print
+        # without tagged description blocks (metanorma-cli#522,
+        # expressir#704) — their `initialize` hard-codes no_remarks and
+        # discards caller options. On a decorated schema the remark
+        # items are the document content: the __expressg figure blocks
+        # stage through them (#360/#371) and the schema prose prints
+        # through the splicer. These subclasses restore the
+        # remark-bearing form of the same faces — for the models this
+        # adapter decorates only; undecorated prints keep expressir's
+        # plain faces.
+        #
+        # The base face's round-trip form prints every remark item's
+        # raw tag (`(*"schema.entity.__note" text *)`), but keyed prose
+        # items print through the document's note machinery, not the
+        # listing — so the faces drop the keyed __note/__example items
+        # (metanorma-plugin-lutaml#429, the iso-10303 gate regression)
+        # and keep the keyed __figure blocks, which stage the
+        # EXPRESS-G figures.
+        KEYED_PROSE_ITEM = /__(?:note|example)\z/.freeze
+
+        class DocumentSourceFormatter < Expressir::Express::Formatter
+          include Expressir::Express::HyperlinkFormatter
+
+          def owner_tagged_blocks?
+            false
+          end
+
+          def format_remark_item(node)
+            return "" if node.id.to_s.match?(KEYED_PROSE_ITEM)
+
+            super
+          end
+        end
+
+        class DocumentAdocSourceFormatter < Expressir::Express::Formatter
+          include Expressir::Express::AdocHyperlinkFormatter
+
+          def owner_tagged_blocks?
+            false
+          end
+
+          def format_remark_item(node)
+            return "" if node.id.to_s.match?(KEYED_PROSE_ITEM)
+
+            super
+          end
+        end
+
+        # The adoc face's post-formatting chain, mirroring
+        # Schema#formatted_hyperlinked_adoc.
+        def self.hyperlinked_adoc(schema)
+          mod = Expressir::Express::AdocHyperlinkFormatter
+          text = DocumentAdocSourceFormatter.format(schema)
+          mod.keep_opening_parentheses(
+            mod.keep_plus_signs(mod.neutralise_stem_macros(text)),
+          )
+        end
 
         # The formatter family behind each source format, so the spliced
-        # prose prints the way its format prints references.
+        # prose prints the way its format prints references. The
+        # hyperlinked faces are the document formatters above —
+        # expressir's prebuilt faces strip remarks since 2.4.89.
         SOURCE_FORMATTERS = {
           formatted: Expressir::Express::Formatter,
-          formatted_hyperlinked: Expressir::Express::SourceFormatter,
-          formatted_hyperlinked_adoc: Expressir::Express::AdocSourceFormatter,
+          formatted_hyperlinked: DocumentSourceFormatter,
+          formatted_hyperlinked_adoc: DocumentAdocSourceFormatter,
         }.freeze
       end
     end

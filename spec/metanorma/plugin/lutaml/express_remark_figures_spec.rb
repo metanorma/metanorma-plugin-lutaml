@@ -65,11 +65,31 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRemarkFigures do
       * <<express:gizmo>>; 1
       ====
       *)
+
+      (*"gizmo_arm.thing.__expressg2"
+      A glued construct joins the prose:
+
+      image::#{glued_diagram_name}[]+
+      and the following prose continues.
+      *)
+
+      (*"gizmo_arm.thing.__expressg3"
+      Notation:
+
+      * distance
+      +
+      image::#{attached_diagram_name}[]
+      *)
       END_SCHEMA;
     EXP
     FileUtils.touch(File.join(schema_directory, diagram_name))
+    FileUtils.touch(File.join(schema_directory, glued_diagram_name))
+    FileUtils.touch(File.join(schema_directory, attached_diagram_name))
     file
   end
+
+  let(:glued_diagram_name) { "gizmo_armexpg2.svg" }
+  let(:attached_diagram_name) { "gizmo_armexpg3.svg" }
 
   let(:repository) { Expressir::Express::Parser.from_file(schema_file) }
 
@@ -84,7 +104,17 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRemarkFigures do
   end
 
   def drop_facing_remarks(schema)
-    schema.remark_items.flat_map(&:to_liquid).map(&:remarks).join("\n")
+    items = Array(schema.remark_items) +
+      schema.entities.flat_map { |entity| Array(entity.remark_items) }
+    items.flat_map(&:to_liquid).map(&:remarks).join("\n")
+  end
+
+  def drop_string(schema, item_id)
+    items = Array(schema.remark_items) +
+      schema.entities.flat_map { |entity| Array(entity.remark_items) }
+    item = items.find { |ri| ri.id == item_id }
+    expect(item).not_to be_nil
+    item.to_liquid.to_s
   end
 
   describe "drop-facing remark figures" do
@@ -103,6 +133,30 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRemarkFigures do
       )
       expect(File.file?(File.join(docfile_directory, diagram_name)))
         .to be(true)
+    end
+
+    # The glued continuation form (iso-10303#862): the figure stages
+    # like any other and the construct re-emits as an image block plus
+    # a standalone continuation line - the form asciidoctor parses as
+    # an image joining the next line, never as literal macro text.
+    it "splits the glued continuation off the macro and stages it" do
+      schema = decorated_schema
+      remarks = drop_facing_remarks(schema)
+
+      expect(remarks).to include("image::#{glued_diagram_name}[]\n+\n")
+      expect(remarks).not_to include("[]+")
+      expect(File.file?(File.join(docfile_directory, glued_diagram_name)))
+        .to be(true)
+    end
+
+    # The bare-`+` attachment form (iso-10303#862): the blank-line
+    # separation keeps its distance from everything else but must not
+    # cut a directly-preceding continuation off its figure.
+    it "keeps a directly-preceding continuation attached to its figure" do
+      schema = decorated_schema
+
+      expect(drop_string(schema, "__expressg3"))
+        .to include("+\nimage::#{attached_diagram_name}[]")
     end
 
     # Decoration itself stages: templates that print the remark item
@@ -138,7 +192,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRemarkFigures do
 
       resolved = Asciidoctor::PathResolver.new.web_path(bare, "images")
       expect(File.expand_path(resolved, docfile_directory))
-        .to eq(File.expand_path(File.join(docfile_directory, "images", diagram_name)))
+        .to eq(File.expand_path(File.join(docfile_directory, "images",
+                                          diagram_name)))
     end
 
     # The no-imagesdir mirror of the roundtrip above: an empty default
@@ -294,5 +349,79 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRemarkFigures do
       .find { |ri| ri.id == "__expressg" }
     item.remarks = [macro]
     decorated_schema
+  end
+
+  # TRThurman, metanorma-plugin-lutaml#388: figures kept in a folder of
+  # the schema (`image::images/x.svg[]`) vanish on the SECOND decoration
+  # pass over the same model - the first pass rewrote the remark to the
+  # flat resolved name, the second resolved that flat name beside the
+  # schema, missed, and printed the error line instead of the figure.
+  describe "folder figures survive a second decoration pass (#388)" do
+    let(:diagram_name) { "images/gizmo_armexpg1.svg" }
+
+    it "resolves identically on every pass" do
+      FileUtils.mkdir_p(File.dirname(File.join(schema_directory, diagram_name)))
+      schema_file
+
+      Metanorma::Plugin::Lutaml::ExpressRemarkAdapter.for(repository)
+        .decorate_remarks({ "document" => document })
+      Metanorma::Plugin::Lutaml::ExpressRemarkAdapter.for(repository)
+        .decorate_remarks({ "document" => document })
+
+      remarks = repository.schemas.first.remark_items
+        .flat_map(&:to_liquid).map(&:remarks).join("\n")
+      expect(remarks).not_to include("EXPRESS-G figure error")
+      expect(remarks).to include("image::gizmo_armexpg1.svg[]")
+      expect(File.file?(File.join(docfile_directory,
+                                  File.basename(diagram_name))))
+        .to be(true)
+    end
+  end
+
+  # The digest that disambiguates same-named figures keyed the file's
+  # PATH, so the same source tree staged under a different key from
+  # another build directory - and a rebuilt document lost its figure
+  # (#388, second way to the same loss).
+  describe "digest-keyed staging is content-addressed (#388)" do
+    let(:diagram_name) { "images/collide.svg" }
+
+    it "stages the same bytes under the same key from any directory" do
+      FileUtils.mkdir_p(File.dirname(File.join(schema_directory, diagram_name)))
+      schema_file
+      # Force the digest branch: a different file already holds the
+      # flat staged spot.
+      FileUtils.mkdir_p(docfile_directory)
+      File.write(File.join(docfile_directory, "collide.svg"),
+                 "STALE CONTENT")
+      Metanorma::Plugin::Lutaml::ExpressRemarkAdapter.for(repository)
+        .decorate_remarks({ "document" => document })
+      first_key = Dir[File.join(docfile_directory, "*", "collide.svg")]
+        .map { |f| f.split("/")[-2] }.first
+      expect(first_key).to be_a(String)
+
+      other_root = Dir.mktmpdir
+      other_docfile = File.join(other_root, "documents", "part")
+      other_schema_dir = File.join(other_root, "schemas", "gizmo")
+      FileUtils.mkdir_p([other_docfile, other_schema_dir,
+                         File.join(other_schema_dir, "images")])
+      File.write(File.join(other_docfile, "collide.svg"), "STALE CONTENT")
+      FileUtils.cp(File.join(schema_directory, diagram_name),
+                   File.join(other_schema_dir, diagram_name))
+      File.write(File.join(other_schema_dir, "gizmo_arm.exp"),
+                 File.read(File.join(schema_directory, "gizmo_arm.exp")))
+      other_document = document_class.new(
+        { "docfile" => File.join(other_docfile, "test.adoc") },
+        path_resolver,
+      )
+      other_repo = Expressir::Express::Parser.from_file(
+        File.join(other_schema_dir, "gizmo_arm.exp"),
+      )
+      Metanorma::Plugin::Lutaml::ExpressRemarkAdapter.for(other_repo)
+        .decorate_remarks({ "document" => other_document })
+
+      second_key = Dir[File.join(other_docfile, "*", "collide.svg")]
+        .map { |f| f.split("/")[-2] }.first
+      expect(second_key).to eq(first_key)
+    end
   end
 end
