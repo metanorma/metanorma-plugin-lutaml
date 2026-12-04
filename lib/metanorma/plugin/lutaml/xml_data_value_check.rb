@@ -24,7 +24,7 @@ module Metanorma
             "INF" => Float::INFINITY, "+INF" => Float::INFINITY,
             "-INF" => -Float::INFINITY
           }.freeze
-          DECIMAL = /\A[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\z/
+          DECIMAL = /\A[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\z/
           DATE = /\A-?\d{4,}-\d{2}-\d{2}/
           ZONE = /(?:Z|[+-]\d{2}:\d{2})\z/
 

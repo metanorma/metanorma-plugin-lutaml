@@ -104,6 +104,43 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataValueCheck do
     end
   end
 
+  describe "numeric lexical forms" do
+    def check_value(type, text, value)
+      check = described_class.new(Moxml.parse(%(<Root><v>#{text}</v></Root>)))
+      model = Class.new(Lutaml::Model::Serializable) do
+        attribute :v, type
+      end.new(v: value)
+      check.check(model)
+    end
+
+    [
+      [:integer, "7", 7],
+      [:integer, "+7", 7],
+      [:integer, "-010", -10],
+      [:integer, "7.", 7],
+      [:integer, "1e3", 1000],
+      [:float, "0.125e2", 12.5],
+      [:float, "1.5E-2", 0.015],
+    ].each do |type, text, value|
+      it "pairs #{text.inspect} with the value it denotes" do
+        expect { check_value(type, text, value) }.not_to raise_error
+      end
+    end
+
+    long_run = "#{'9' * 50_000}x"
+    rejected = ["1_0", "0x1F", "NaN", "Infinity", "1.2.3", "7e", "7e+", "7..5",
+                long_run]
+    rejected.each do |text|
+      name = text.equal?(long_run) ? "a long digit run" : text.inspect
+      it "reports a value bound from #{name}" do
+        expect { check_value(:integer, text, 1) }
+          .to raise_error(error, /which is not the same value/)
+        expect { check_value(:float, text, 1.0) }
+          .to raise_error(error, /which is not the same value/)
+      end
+    end
+  end
+
   describe "schema defaults and unbound values" do
     def load_root(members, attributes, body, root_attributes = "")
       Dir.mktmpdir do |dir|
