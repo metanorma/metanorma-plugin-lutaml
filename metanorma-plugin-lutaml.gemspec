@@ -42,9 +42,12 @@ Gem::Specification.new do |spec|
   # .qea klass-table routing resolves Ea::Qea::LazyDrops.parsed_graph
   # (lutaml/ea#278; 0.6.166 lacks it). >= 0.6.176: the deferred-table
   # lazy path, LRU-capped class graph and instantiate-based hydration
-  # shipped across 0.6.167-0.6.176 (#278); the floor tracks the line we
+  # shipped across 0.6.167-0.6.176 (#278). >= 0.6.184: the QEA lazy path
+  # keeps the model's attribute order, lists same-named elements in EA's
+  # project-tree order, and gives data types their generalization and
+  # association-end roles (0.6.177-0.6.184); the floor tracks the line we
   # test against.
-  spec.add_dependency "ea", "~> 0.6.176"
+  spec.add_dependency "ea", "~> 0.6.184"
   spec.add_dependency "expressir", "~> 2.5.0"
   spec.add_dependency "isodoc", ">= 3.5.0"
   spec.add_dependency "liquid", "~> 5"
@@ -53,12 +56,17 @@ Gem::Specification.new do |spec|
   # The LML language core ships inside lutaml-model (>= 0.8.188, the
   # lutaml-lml subsume); the retired lutaml-lml shim dependency drops.
   # `lutaml/lml` resolves from lutaml-model's tree with the same
-  # require path.
-  spec.add_dependency "lutaml-model", "~> 0.8.188"
+  # require path. >= 0.8.204: the XML data binding validates through the
+  # compiled model, where xs:attribute use="required" compiles to a
+  # required attribute and an omitted optional element passes sequence
+  # validation (lutaml-model#1321).
+  spec.add_dependency "lutaml-model", "~> 0.8.204"
   # >= 1.0.4: Lutaml::Uml::Value#initial (enum literal codes) — required by
   # ea >= 0.6.151+ which writes initial values during XMI parsing.
   spec.add_dependency "lutaml-uml", "~> 1.0", ">= 1.0.4"
-  spec.add_dependency "moxml", "~> 0.6"
+  # >= 0.6.35: the line the XML data binding is verified against (leptris
+  # adapter: namespace inspection and the single-namespace tree rebuild).
+  spec.add_dependency "moxml", "~> 0.6.35"
   spec.add_dependency "ogc-gml", "~> 1.1"
   spec.metadata["rubygems_mfa_required"] = "true"
 end
