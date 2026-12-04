@@ -65,6 +65,22 @@ RSpec.describe Metanorma::Plugin::Lutaml::TemplateI18n do
     end
   end
 
+  describe "document language capture" do
+    let(:regexp) do
+      Metanorma::Plugin::Lutaml::LutamlEaXmiBase::LANGUAGE_ATTR_REGEXP
+    end
+
+    it "captures the language of a padded attribute line" do
+      expect(":language:   zh  ".match(regexp)[1].strip).to eq("zh")
+    end
+
+    it "ignores attribute lines other than :language:" do
+      expect(":language!:".match(regexp)).to be_nil
+      expect(":lutaml-xmi-index: a;b".match(regexp)).to be_nil
+      expect("//:language: zh".match(regexp)).to be_nil
+    end
+  end
+
   describe "end-to-end template localization" do
     let(:sample_xmi) { fixtures_path("large_test.xmi") }
     let(:union_xmi) { fixtures_path("parentless_union.xmi") }

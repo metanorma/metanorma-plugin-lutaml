@@ -17,7 +17,7 @@ module Metanorma
         SUPPORTED_NESTED_MACRO = %w[
           before diagram_include_block after include_block package_text
         ].freeze
-        LANGUAGE_ATTR_REGEXP = /\A:language:\s*(.+?)\s*\z/
+        LANGUAGE_ATTR_REGEXP = /\A:language:(.*)\z/
         XMI_INDEX_REGEXP = %r{
           ^:lutaml-xmi-index:  # Start of the pattern
           (?<index_name>.+?)   # Capture index name
@@ -147,7 +147,8 @@ module Metanorma
           match = line.match(LANGUAGE_ATTR_REGEXP)
           return unless match
 
-          document.attributes["lutaml_document_language"] = match[1]
+          language = match[1].strip
+          document.attributes["lutaml_document_language"] = language
         end
 
         def process_text_blocks(document, input_lines) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
