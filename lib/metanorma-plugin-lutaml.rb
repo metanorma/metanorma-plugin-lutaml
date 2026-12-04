@@ -79,6 +79,7 @@ module Metanorma
       autoload :XmiPartialLoadPreprocessor,
                "metanorma/plugin/lutaml/xmi_partial_load_registry"
       autoload :SourceExtractor, "metanorma/plugin/lutaml/source_extractor"
+      autoload :TemplateI18n, "metanorma/plugin/lutaml/template_i18n"
       autoload :Utils, "metanorma/plugin/lutaml/utils"
       autoload :Yaml2TextPreprocessor,
                "metanorma/plugin/lutaml/yaml2_text_preprocessor"

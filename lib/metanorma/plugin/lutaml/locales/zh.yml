@@ -1,0 +1,43 @@
+name: 名称
+definition: 定义
+description: 描述
+type: 类型
+stereotype: 构造型
+stereotypes: 构造型
+parent_package: 父包
+subclass_of: 是谁的子类
+subtype_of: 是谁的子类型
+inherits_from: 继承自
+inheritance_from: 继承自
+generalization_of: 泛化自
+abstract: 抽象
+associations: 关联
+attributes: 属性
+public_attributes: 公有属性
+constraints: 约束
+constraint: 约束
+values: 值
+role_name: 角色名称
+target_class_and_multiplicity: 目标类型和多重度
+attribute: 属性
+value_type_and_multiplicity: 值类型和多重度
+literal_value: 字面值
+property_stereotype_note: 除非另有说明，否则所有属性和角色名称都具有构造型
+metadata_of: "%name% %stereotype%的元数据"
+metadata_of_enumeration: "%name% (Enumeration)的元数据"
+associations_of: "%name% (%stereotype%)的关联"
+attributes_of: "%name% (%stereotype%)的属性"
+values_of_enumeration: "%name% (Enumeration)的值"
+classes_defined_in: "%name%（%stereotype%）中定义的类"
+entities_defined_in: "%name%（%stereotype%）中定义的 %type%"
+definition_of_type: 类型定义
+upper_type: 上级类型
+inherited_properties: 继承的属性
+self_defined_properties: 自定义属性
+properties_inherited_from_association: 从关联继承的属性
+properties_defined_in_association: 关联中定义的属性
+property_name: 属性名称
+property_type_and_multiplicity: 属性类型和多重度
+enumeration: 枚举
+code: 编码
+value: 值

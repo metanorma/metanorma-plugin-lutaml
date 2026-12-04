@@ -27,6 +27,11 @@ module Metanorma
           fill_in_entities_refs_attributes(document, lutaml_doc, options)
           contexts = create_context_object(lutaml_doc, add_context, options,
                                            "context")
+          contexts["labels"] = TemplateI18n.labels_for(
+            document: document,
+            language: options.language,
+            i18n_file: options.i18n_file,
+          )
           render_result, errors = Utils.render_liquid_string(
             template_string: template(options.section_depth || 2,
                                       options.render_style,
@@ -70,6 +75,11 @@ module Metanorma
         def render_table(context, context_name, parent, attrs) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
           table_tmpl = get_template(parent.document, attrs)
           table_tmpl.assigns[context_name] = context
+          table_tmpl.assigns["labels"] = TemplateI18n.labels_for(
+            document: parent.document,
+            language: attrs["language"],
+            i18n_file: attrs["i18n_file"],
+          )
 
           if attrs["external_data"]
             data_array = attrs["external_data"].split(";")

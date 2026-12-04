@@ -18,6 +18,8 @@ module Metanorma
           attribute :external_classes, :hash
           attribute :skip_unrecognized_connector, :boolean
           attribute :context_name, :string
+          attribute :language, :string
+          attribute :i18n_file, :string
 
           yaml do
             map "packages", to: :packages,
@@ -36,6 +38,8 @@ module Metanorma
             map "external_classes", to: :external_classes
             map "skip_unrecognized_connector", to: :skip_unrecognized_connector
             map "context_name", to: :context_name
+            map "language", to: :language
+            map "i18n_file", to: :i18n_file
           end
 
           def packages_from_yaml(model, values) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength,Metrics/CyclomaticComplexity,Metrics/PerceivedComplexity
