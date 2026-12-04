@@ -81,6 +81,12 @@ module Metanorma
       autoload :SourceExtractor, "metanorma/plugin/lutaml/source_extractor"
       autoload :TemplateI18n, "metanorma/plugin/lutaml/template_i18n"
       autoload :Utils, "metanorma/plugin/lutaml/utils"
+      autoload :XmlDataBindingGuard,
+               "metanorma/plugin/lutaml/xml_data_binding_guard"
+      autoload :XmlDataLoader, "metanorma/plugin/lutaml/xml_data_loader"
+      autoload :XmlDataValueCheck,
+               "metanorma/plugin/lutaml/xml_data_value_check"
+      autoload :XmlDataView, "metanorma/plugin/lutaml/xml_data_view"
       autoload :Yaml2TextPreprocessor,
                "metanorma/plugin/lutaml/yaml2_text_preprocessor"
     end
@@ -98,7 +104,7 @@ autoload :GmlDictionaryEntryDrop,
 # metanorma#658 renderer seam.
 if defined?(Metanorma::Collection::Renderer) &&
     Metanorma::Collection::Renderer
-      .respond_to?(:register_reference_anchor_resolver)
+        .respond_to?(:register_reference_anchor_resolver)
   require "metanorma/plugin/lutaml/express_hotspot_anchor"
 end
 
