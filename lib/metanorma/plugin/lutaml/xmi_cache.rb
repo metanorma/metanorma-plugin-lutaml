@@ -34,15 +34,17 @@ yaml_config_path = nil)
           end
         end
 
+        KLASS_TYPES = ["uml:Class", "uml:AssociationClass"].freeze
+
         def find_packaged_klass(index, path, root_model_name: nil)
           segments = path.split("::").reject(&:empty?)
           if root_model_name && segments.first == root_model_name
             segments.shift
           end
           if segments.one?
-            index.find_packaged_by_name_and_types(
-              segments.first, ["uml:Class", "uml:AssociationClass"]
-            )
+            named = elements_named(index, KLASS_TYPES, segments.first)
+            warn_if_ambiguous(index, path, named)
+            named.first
           else
             find_packaged_klass_by_path(index, segments)
           end
@@ -51,13 +53,14 @@ yaml_config_path = nil)
         def find_packaged_klass_by_path(index, segments)
           klass_name = segments.pop
 
-          candidates = ["uml:Class", "uml:AssociationClass"]
-            .flat_map { |t| index.packaged_elements_of_type(t) }
-            .select { |e| e.name == klass_name }
-
-          candidates.find do |klass|
-            match_parent_chain?(index, klass, segments)
+          matches = elements_named(index, KLASS_TYPES, klass_name)
+            .select do |klass|
+            match_parent_chain?(index, klass,
+                                segments)
           end
+          warn_if_ambiguous(index, (segments + [klass_name]).join("::"),
+                            matches)
+          matches.first
         end
 
         def find_packaged_datatype(index, path, root_model_name: nil)
@@ -66,9 +69,9 @@ yaml_config_path = nil)
             segments.shift
           end
           if segments.one?
-            index.find_packaged_by_name_and_types(
-              segments.first, ["uml:DataType"]
-            )
+            named = elements_named(index, ["uml:DataType"], segments.first)
+            warn_if_ambiguous(index, path, named)
+            named.first
           else
             find_packaged_datatype_by_path(index, segments)
           end
@@ -77,13 +80,14 @@ yaml_config_path = nil)
         def find_packaged_datatype_by_path(index, segments)
           datatype_name = segments.pop
 
-          candidates = ["uml:DataType"]
-            .flat_map { |t| index.packaged_elements_of_type(t) }
-            .select { |e| e.name == datatype_name }
-
-          candidates.find do |datatype|
-            match_parent_chain?(index, datatype, segments)
+          matches = elements_named(index, ["uml:DataType"], datatype_name)
+            .select do |datatype|
+            match_parent_chain?(index, datatype,
+                                segments)
           end
+          warn_if_ambiguous(index, (segments + [datatype_name]).join("::"),
+                            matches)
+          matches.first
         end
 
         def match_parent_chain?(index, element, parent_segments)
@@ -172,6 +176,35 @@ yaml_config_path = nil)
         end
 
         private
+
+        # Same-named elements of the given types, in the index's order, which
+        # is EA's project-tree order on both routes.
+        def elements_named(index, types, name)
+          types.flat_map { |type| index.packaged_elements_of_type(type) }
+            .select { |element| element.name == name }
+        end
+
+        # The macro cannot tell two same-named elements under same-named
+        # packages apart; the index order decides. Say which one was taken.
+        def warn_if_ambiguous(index, path, matches)
+          return unless matches.size > 1
+
+          paths = matches.map { |match| full_path(index, match) }
+          listed = paths.join(", ")
+          warn "#{path}: #{matches.size} elements match (#{listed}); " \
+               "using #{paths.first}, the first in EA's project-tree order. " \
+               "Spell out the full package path to choose one."
+        end
+
+        def full_path(index, element)
+          names = [element.name]
+          current = element
+          while (parent = index.find_parent(current.id))
+            names << parent.name
+            current = parent
+          end
+          names.reverse.join("::")
+        end
 
         def resolve_packaged_klass(parsed, name)
           root_model_name = parsed.parser.xmi_root_model.model.name
