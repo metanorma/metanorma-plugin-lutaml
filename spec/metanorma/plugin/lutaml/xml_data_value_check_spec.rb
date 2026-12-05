@@ -196,11 +196,22 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataValueCheck do
         .to raise_error(error, /lost.*was not bound/)
     end
 
+    # Times the pairing alone: a compile+parse+hydrate of 8,000 members
+    # costs ~2 s of loader overhead on any machine, so including it turned
+    # this bound into a machine-speed test. A quadratic pairing would need
+    # tens of seconds here, leaving an order of magnitude of headroom for
+    # slower runners.
     it "pairs many repeated values in near linear time" do
-      members = %(<xs:element name="v" type="xs:string" maxOccurs="unbounded"/>)
-      body = Array.new(8_000) { |i| "<a:v>value#{i}</a:v>" }.join
+      values = Array.new(8_000) { |i| "value#{i}" }
+      check = described_class.new(
+        Moxml.parse("<Root>#{values.map { |v| "<v>#{v}</v>" }.join}</Root>"),
+      )
+      model = Class.new(Lutaml::Model::Serializable) do
+        attribute :v, :string, collection: true
+      end.new(v: values)
+
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      expect(load_root(members, "", body).v.size).to eq(8_000)
+      check.check(model)
       expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
         .to be < 2
     end
