@@ -45,9 +45,13 @@ Gem::Specification.new do |spec|
   # shipped across 0.6.167-0.6.176 (#278). >= 0.6.184: the QEA lazy path
   # keeps the model's attribute order, lists same-named elements in EA's
   # project-tree order, and gives data types their generalization and
-  # association-end roles (0.6.177-0.6.184); the floor tracks the line we
-  # test against.
-  spec.add_dependency "ea", "~> 0.6.184"
+  # association-end roles (0.6.177-0.6.184). >= 0.6.190: an association
+  # names its roles the same way whichever route built it — the role the
+  # templates print is the classifier's property on the XMI route too,
+  # with the connector's note as the definition and the UML end's bounds
+  # (lutaml/ea#334, with the lazy-vs-XMI parity spec at full strength,
+  # #326/#328); the floor tracks the line we test against.
+  spec.add_dependency "ea", "~> 0.6.190"
   spec.add_dependency "expressir", "~> 2.5.0"
   spec.add_dependency "isodoc", ">= 3.5.0"
   spec.add_dependency "liquid", "~> 5.14"
