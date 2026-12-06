@@ -57,6 +57,8 @@ PLATEAU_ROWS = [
   ["d1", "StringAttribute", "uml:DataType", "p8"],
   ["p9", "urf", "uml:Package", "p1"],
   ["d2", "StringAttribute", "uml:DataType", "p9"],
+  ["e1", "ObligationType", "uml:Enumeration", "p8"],
+  ["e2", "ObligationType", "uml:Enumeration", "p9"],
 ].freeze
 
 RSpec.describe Metanorma::Plugin::Lutaml::XmiCache do
@@ -137,6 +139,35 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiCache do
       end
 
       expect(found).to equal(index.record("d2"))
+      expect(stderr).to be_empty
+    end
+  end
+
+  describe "#find_packaged_enum" do
+    it "warns when a bare enumeration name matches several elements" do
+      found, stderr = with_stderr do
+        lookup.find_packaged_enum(index, "ObligationType")
+      end
+
+      expect(found).to equal(index.record("e1"))
+      expect(stderr).to include("ObligationType: 2 elements match")
+    end
+
+    it "does not warn when the package path pins the enumeration" do
+      found, stderr = with_stderr do
+        lookup.find_packaged_enum(index, "urf::ObligationType")
+      end
+
+      expect(found).to equal(index.record("e2"))
+      expect(stderr).to be_empty
+    end
+
+    it "returns nothing when the path matches no enumeration" do
+      found, stderr = with_stderr do
+        lookup.find_packaged_enum(index, "nowhere::ObligationType")
+      end
+
+      expect(found).to be_nil
       expect(stderr).to be_empty
     end
   end

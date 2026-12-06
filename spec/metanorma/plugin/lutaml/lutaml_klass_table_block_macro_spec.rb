@@ -286,6 +286,17 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro do
 
     subject(:output) { metanorma_convert(input) }
 
+    # Runs the block with stderr captured; returns [result, stderr].
+    def with_stderr
+      buffer = StringIO.new
+      original = $stderr
+      $stderr = buffer
+      result = yield
+      [result, buffer.string]
+    ensure
+      $stderr = original
+    end
+
     context "parentless types render their members" do
       let(:example_file) do
         fixtures_path("parentless_union.xmi")
@@ -307,6 +318,24 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro do
         expect(output).to include("nilReasonEnumeration")
         expect(output).to include("URI")
         expect(output).to include("Union")
+      end
+
+      it "resolves a data type without a not-found line" do
+        rendered, stderr = with_stderr { output }
+
+        expect(rendered).to include("Union")
+        expect(stderr).to be_empty
+      end
+
+      it "reports one line when the name is neither a class nor a data type" do
+        missing = input.sub('name="NilReason"', 'name="NoSuchThing"')
+
+        rendered, stderr = with_stderr { metanorma_convert(missing) }
+
+        expect(rendered).not_to be_empty
+        expect(stderr.strip).to eq(
+          "No class or data type found for name: NoSuchThing",
+        )
       end
     end
 
