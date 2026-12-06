@@ -4,6 +4,17 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEnumTableBlockMacro do
   describe "#process" do
     subject(:output) { metanorma_convert(input) }
 
+    # Runs the block with stderr captured; returns [result, stderr].
+    def with_stderr
+      buffer = StringIO.new
+      original = $stderr
+      $stderr = buffer
+      result = yield
+      [result, buffer.string]
+    ensure
+      $stderr = original
+    end
+
     context "specify xmi file by path" do
       let(:example_file) { fixtures_path("minimal_test.xmi") }
 
@@ -31,6 +42,39 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlEnumTableBlockMacro do
             with_tag "td", text: "recommendation"
             with_tag "td", text: "premission"
           end
+        end
+      end
+
+      context "with a package path" do
+        let(:input) do
+          <<~TEXT
+            = Document title
+            Author
+            :nodoc:
+            :novalid:
+            :no-isobib:
+            :imagesdir: spec/assets
+
+            lutaml_enum_table::#{example_file}[package="requirement type class diagram",name="ObligationType"]
+          TEXT
+        end
+
+        it "selects the enumeration in that package" do
+          expect(output).to have_tag("table") do
+            with_tag "th", text: "Enumeration: ObligationType"
+            with_tag "td", text: "requirement"
+          end
+        end
+
+        it "reports a path that matches no enumeration" do
+          wrong = input.sub('package="requirement type class diagram"',
+                            'package="nowhere"')
+
+          _, stderr = with_stderr { metanorma_convert(wrong) }
+
+          expect(stderr).to include(
+            "Enumeration not found for name: nowhere::ObligationType",
+          )
         end
       end
 

@@ -101,25 +101,43 @@ yaml_config_path = nil)
           true
         end
 
-        def find_packaged_enum(index, name)
-          index.packaged_elements_of_type("uml:Enumeration")
-            .find { |e| e.name == name }
+        # An enumeration resolves by bare name or by package path. The
+        # package segments must match the element's parent chain, and a
+        # name carried by more than one enumeration is reported the way
+        # classes and data types are (#458).
+        def find_packaged_enum(index, path)
+          segments = path.split("::").reject(&:empty?)
+          name = segments.pop
+
+          matches = index.packaged_elements_of_type("uml:Enumeration")
+            .select { |enum| enum.name == name }
+          unless segments.empty?
+            matches = matches.select do |enum|
+              match_parent_chain?(index, enum, segments)
+            end
+          end
+          warn_if_ambiguous(index, path, matches)
+          matches.first
         end
 
         def serialize_klass_or_datatype_drop_by_name(xmi_path,
           name, _document = nil, guidance = nil)
-          serialize_klass_drop_by_name(xmi_path, name, _document, guidance) ||
-            serialize_datatype_drop_by_name(xmi_path, name, _document, guidance)
+          drop = serialize_klass_drop_by_name(xmi_path, name, _document,
+                                              guidance, quiet: true)
+          drop ||= serialize_datatype_drop_by_name(xmi_path, name, _document,
+                                                   guidance, quiet: true)
+          drop or warn "No class or data type found for name: #{name}"
+          drop
         end
 
         def serialize_klass_drop_by_name(xmi_path,
-          name, _document = nil, guidance = nil)
+          name, _document = nil, guidance = nil, quiet: false)
           GcBudget.gc_when_bloated!
           xmi_path, name, slice = XmiPartialLoadRegistry.rewrite(xmi_path, name)
           parsed = XMI_PARSE_CACHE.fetch(xmi_path, slice: slice)
           klass = resolve_packaged_klass(parsed, name)
           if klass.nil?
-            warn "Class not found for name: #{name}"
+            warn("Class not found for name: #{name}") unless quiet
             return nil
           end
 
@@ -129,13 +147,13 @@ yaml_config_path = nil)
         end
 
         def serialize_datatype_drop_by_name(xmi_path, name, _document = nil,
-          guidance = nil)
+          guidance = nil, quiet: false)
           GcBudget.gc_when_bloated!
           xmi_path, name, slice = XmiPartialLoadRegistry.rewrite(xmi_path, name)
           parsed = XMI_PARSE_CACHE.fetch(xmi_path, slice: slice)
           datatype = resolve_packaged_datatype(parsed, name)
           if datatype.nil?
-            warn "Datatype not found for name: #{name}"
+            warn("Datatype not found for name: #{name}") unless quiet
             return nil
           end
 
