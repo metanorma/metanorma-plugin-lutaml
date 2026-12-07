@@ -1,4 +1,6 @@
 require "spec_helper"
+require "tmpdir"
+require "fileutils"
 
 RSpec.describe Metanorma::Plugin::Lutaml::LutamlDataPreprocessor do
   def convert_to_xml(input)
@@ -366,6 +368,38 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlDataPreprocessor do
 
       expect(::Lutaml::Model::Config.xml_adapter_type.to_s)
         .to eq("ox")
+    end
+
+    it "binds an instance whose extension is spelled in upper case" do
+      # iho-ohi/S-102-Product-Specification names its catalogue 102_3_0_0_FC.XML
+      Dir.mktmpdir do |dir|
+        instance = File.join(dir, "catalogue.XML")
+        FileUtils.cp(fixtures_path("lutaml_data/catalogue.xml"), instance)
+        output = convert_to_xml(
+          xsd_input.sub(fixtures_path("lutaml_data/catalogue.xml"), instance),
+        )
+        expect(output).to include("W1: Gear (3.5) [metal heavy ]")
+      end
+    end
+
+    it "binds a schema whose extension is spelled in upper case" do
+      Dir.mktmpdir do |dir|
+        schema = File.join(dir, "catalogue.XSD")
+        FileUtils.cp(fixtures_path("lutaml_data/catalogue.xsd"), schema)
+        output = convert_to_xml(
+          xsd_input.sub(fixtures_path("lutaml_data/catalogue.xsd"), schema),
+        )
+        expect(output).to include("W1: Gear (3.5) [metal heavy ]")
+      end
+    end
+
+    it "still refuses a definition that is not paired with an instance" do
+      mismatch = xsd_input.sub(
+        fixtures_path("lutaml_data/catalogue.xml"),
+        fixtures_path("lutaml_data/data_widgets.json"),
+      )
+      expect { convert_to_xml(mismatch) }
+        .to raise_error(/XSD definitions require an XML instance file/)
     end
   end
 

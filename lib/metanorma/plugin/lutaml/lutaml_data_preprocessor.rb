@@ -159,8 +159,9 @@ module Metanorma
         end
 
         def xml_binding?(definition_file, instance_file)
-          xsd = File.extname(definition_file) == ".xsd"
-          xml = instance_file && File.extname(instance_file) == ".xml"
+          xsd = File.extname(definition_file).downcase == ".xsd"
+          xml = instance_file &&
+                File.extname(instance_file).downcase == ".xml"
           if xsd && !xml
             raise StandardError, "XSD definitions require an XML instance file"
           elsif xml && !xsd
