@@ -338,17 +338,21 @@ module Metanorma
         # Wildcards, substitution groups and mixed content cannot bind —
         # but only where the root reaches them: unreferenced globals carry
         # nothing the instance could bind and are pruned before compilation.
-        # A reachable head element makes its substitution cluster live even
-        # when no member is referenced: the instance may carry a member
-        # where the compiler expects the head. The root declaration is
-        # exempt: the loader binds that element by name.
+        # Substitution clusters are materialized into explicit choices before
+        # this guard runs (XmlDataSubstitution); a cluster it could not
+        # materialize keeps the attribute, and a reachable head or member
+        # then refuses here. The root declaration is exempt: the loader
+        # binds that element by name.
         def reject_open_content
           heads = substitution_heads
           each_reachable("any", "anyAttribute").each do |node, _|
             raise unbindable_content_error(node)
           end
           each_reachable("element").each do |node, owner|
-            raise unbindable_content_error(node) if node["substitutionGroup"]
+            # Unresolved read: the substitution pass removes the attribute
+            # through a wrapper whose cached read the element may not share.
+            raise unbindable_content_error(node) if
+              node.attribute("substitutionGroup")
             next if node.equal?(@declaration)
             next unless heads.include?([:element, owner, node["name"]])
 

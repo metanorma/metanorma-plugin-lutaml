@@ -65,6 +65,7 @@ module Metanorma
           documents = schema_documents(schema)
           declaration = root_declaration(documents, instance.root) ||
             raise(Error, "No XSD declaration for #{instance.root.name}")
+          XmlDataSubstitution.new(documents).expand
           guard = XmlDataBindingGuard.new(documents, declaration,
                                           instance.root.namespace&.href.to_s)
           reject_unbindable(documents, guard, instance)
