@@ -389,6 +389,19 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
       expect(model.member).to eq("x")
     end
 
+    it "binds the model under its class name as well as its root's name" do
+      root = '<xs:complexType name="CatalogType"><xs:sequence>' \
+             '<xs:element name="label" type="xs:string"/></xs:sequence>' \
+             "</xs:complexType>" \
+             '<xs:element name="Catalog" type="a:CatalogType"/>'
+      data = load_files(
+        root, '<xs:element name="unused" type="xs:string"/>',
+        '<a:Catalog xmlns:a="urn:a"><a:label>L</a:label></a:Catalog>'
+      )
+      expect(data.keys).to contain_exactly("Catalog", "CatalogType")
+      expect(data["CatalogType"]).to equal(data["Catalog"])
+    end
+
     it "explains a root of a simple type" do
       expect do
         load_files('<xs:element name="Catalog" type="xs:string"/>',

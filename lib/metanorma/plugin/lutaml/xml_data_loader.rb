@@ -396,9 +396,19 @@ module Metanorma
                              register_id)
           model = hydrate(compiler, instance, declaration, module_name,
                           register_id)
-          { instance.root.name => model }
+          bound_names(model, instance).to_h { |name| [name, model] }
         ensure
           cleanup(module_name, register_id)
+        end
+
+        # The model is bound under its root element's name and, when the
+        # derived class is named differently, under that class's name as
+        # well: documents written against the first XML binding (through
+        # 0.7.98) reach the model by the derived class, as in
+        # catalogue.CTS100FCFeatureCatalogue.
+        def bound_names(model, instance)
+          class_name = model.class.name.to_s.split("::").last
+          [instance.root.name, class_name].reject(&:empty?).uniq
         end
 
         def compile(schema, instance, location, module_name, register_id)
