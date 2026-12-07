@@ -301,16 +301,17 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
       expect(model.label).to eq("Kept")
     end
 
-    it "rejects a substitution group the root reaches" do
+    it "binds a substitution group the root reaches" do
       root = '<xs:complexType name="Plain"><xs:sequence>' \
              '<xs:element ref="a:Extra"/></xs:sequence></xs:complexType>' \
              '<xs:element name="Catalog" type="a:Plain"/>' \
              '<xs:element name="Extra" substitutionGroup="Catalog" ' \
              'type="xs:string"/>'
-      expect do
-        load_files(root, '<xs:element name="unused" type="xs:string"/>',
-                   '<a:Catalog xmlns:a="urn:a"><a:Extra>x</a:Extra></a:Catalog>')
-      end.to raise_error(described_class::Error, /wildcard or mixed content/)
+      model = load_files(
+        root, '<xs:element name="unused" type="xs:string"/>',
+        '<a:Catalog xmlns:a="urn:a"><a:Extra>x</a:Extra></a:Catalog>'
+      ).fetch("Catalog")
+      expect(model.extra).to eq("x")
     end
 
     it "keeps a renamed type apart from a type with the generated name" do
@@ -374,17 +375,18 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
       end.to raise_error(described_class::Error, /xsi:type/)
     end
 
-    it "rejects a substitution group instead of dropping its members" do
+    it "binds a substitution group's member instead of dropping it" do
       root = '<xs:element name="head" type="xs:string" abstract="true"/>' \
              '<xs:element name="member" type="xs:string" ' \
              'substitutionGroup="a:head"/><xs:complexType name="List">' \
              '<xs:sequence><xs:element ref="a:head" maxOccurs="unbounded"/>' \
              "</xs:sequence></xs:complexType>" \
              '<xs:element name="Catalog" type="a:List"/>'
-      expect do
-        load_files(root, '<xs:element name="unused" type="xs:string"/>',
-                   '<a:Catalog xmlns:a="urn:a"><a:member>x</a:member></a:Catalog>')
-      end.to raise_error(described_class::Error, /substitution/)
+      model = load_files(
+        root, '<xs:element name="unused" type="xs:string"/>',
+        '<a:Catalog xmlns:a="urn:a"><a:member>x</a:member></a:Catalog>'
+      ).fetch("Catalog")
+      expect(model.member).to eq("x")
     end
 
     it "explains a root of a simple type" do

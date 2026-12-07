@@ -84,6 +84,8 @@ module Metanorma
       autoload :XmlDataBindingGuard,
                "metanorma/plugin/lutaml/xml_data_binding_guard"
       autoload :XmlDataLoader, "metanorma/plugin/lutaml/xml_data_loader"
+      autoload :XmlDataSubstitution,
+               "metanorma/plugin/lutaml/xml_data_substitution"
       autoload :XmlDataValueCheck,
                "metanorma/plugin/lutaml/xml_data_value_check"
       autoload :XmlDataView, "metanorma/plugin/lutaml/xml_data_view"
