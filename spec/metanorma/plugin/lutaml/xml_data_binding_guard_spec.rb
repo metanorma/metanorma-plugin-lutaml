@@ -241,14 +241,37 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataBindingGuard do
         .to include("Schema uses xs:all, whose children cannot bind")
     end
 
-    it "rejects a union of anonymous member types" do
+    it "binds a union of anonymous string member types" do
       union = '<xs:simpleType name="U"><xs:union><xs:simpleType>' \
               '<xs:restriction base="xs:string">' \
               '<xs:enumeration value="none"/></xs:restriction>' \
               "</xs:simpleType></xs:union></xs:simpleType>"
       body = union + catalog(sequence(leaf("v", "a:U")))
-      expect(rejection(body, data("<v>none</v>")))
-        .to include("Union with anonymous member types cannot bind")
+      expect(load_schema(body, data("<v>none</v>")).v).to eq("none")
+    end
+
+    it "binds an anonymous union reached through a named wrapper" do
+      unions = '<xs:simpleType name="R"><xs:union><xs:simpleType>' \
+               '<xs:restriction base="xs:string">' \
+               '<xs:enumeration value="inapplicable"/>' \
+               "</xs:restriction></xs:simpleType></xs:union>" \
+               "</xs:simpleType>" \
+               '<xs:simpleType name="N"><xs:union memberTypes="a:R"/>' \
+               "</xs:simpleType>"
+      body = unions + catalog(sequence(leaf("v", "a:N")))
+      expect(load_schema(body, data("<v>inapplicable</v>")).v)
+        .to eq("inapplicable")
+    end
+
+    it "binds an anonymous member whose restriction names an alias" do
+      types = '<xs:simpleType name="Alias">' \
+              "<xs:restriction base=\"xs:token\"/></xs:simpleType>"
+      union = '<xs:simpleType name="U"><xs:union><xs:simpleType>' \
+              '<xs:restriction base="a:Alias">' \
+              '<xs:enumeration value="none"/></xs:restriction>' \
+              "</xs:simpleType></xs:union></xs:simpleType>"
+      body = types + union + catalog(sequence(leaf("v", "a:U")))
+      expect(load_schema(body, data("<v>none</v>")).v).to eq("none")
     end
 
     it "rejects an anonymous union that a narrower named member joins" do
@@ -257,6 +280,28 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataBindingGuard do
               '<xs:enumeration value="none"/></xs:restriction>' \
               "</xs:simpleType></xs:union></xs:simpleType>"
       body = union + catalog(sequence(leaf("v", "a:U")))
+      expect(rejection(body, data("<v>none</v>")))
+        .to include("Union with anonymous member types cannot bind")
+    end
+
+    it "rejects a union of anonymous non-text member types" do
+      union = '<xs:simpleType name="U"><xs:union><xs:simpleType>' \
+              '<xs:restriction base="xs:decimal"/></xs:simpleType>' \
+              "</xs:union></xs:simpleType>"
+      body = union + catalog(sequence(leaf("v", "a:U")))
+      expect(rejection(body, data("<v>1.5</v>")))
+        .to include("Union with anonymous member types cannot bind")
+    end
+
+    it "rejects a union whose alias chain never reaches text" do
+      types = '<xs:simpleType name="One"><xs:union memberTypes="a:Two"/>' \
+              "</xs:simpleType>" \
+              '<xs:simpleType name="Two"><xs:union memberTypes="a:One"/>' \
+              "</xs:simpleType>"
+      union = '<xs:simpleType name="U"><xs:union><xs:simpleType>' \
+              '<xs:restriction base="a:One"/></xs:simpleType>' \
+              "</xs:union></xs:simpleType>"
+      body = types + union + catalog(sequence(leaf("v", "a:U")))
       expect(rejection(body, data("<v>none</v>")))
         .to include("Union with anonymous member types cannot bind")
     end

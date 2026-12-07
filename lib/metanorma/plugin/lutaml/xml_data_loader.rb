@@ -44,10 +44,6 @@ module Metanorma
           "http://www.w3.org/XML/1998/namespace",
         ].freeze
         XSI_NAMESPACE = XmlDataValueCheck::XSI_NAMESPACE
-        OPEN_CONTENT = "//*[local-name()='any' or " \
-                       "local-name()='anyAttribute' or " \
-                       "(local-name()='element' and @substitutionGroup) " \
-                       "or @mixed='true' or @mixed='1']"
         TYPE_REFERENCES = XmlDataBindingGuard::TYPE_REFERENCES
         RENAMED_TYPE_PREFIX = "XmlDataType"
         COMPILER_MUTEX = Mutex.new
@@ -72,6 +68,7 @@ module Metanorma
           guard = XmlDataBindingGuard.new(documents, declaration,
                                           instance.root.namespace&.href.to_s)
           reject_unbindable(documents, guard, instance)
+          guard.normalize_text_unions
 
           Dir.mktmpdir("lutaml-xml-data") do |directory|
             renamed = private_schemas(documents, guard, directory)
@@ -245,21 +242,7 @@ module Metanorma
 
         def reject_unbindable(documents, guard, instance)
           guard.check
-          reject_open_content(documents)
           reject_dynamic_types(instance)
-        end
-
-        # Generated models have no attribute for this content, so hydration
-        # would succeed while silently dropping it.
-        def reject_open_content(documents)
-          document, = documents.find do |parsed, _|
-            parsed.at_xpath(OPEN_CONTENT)
-          end
-          return unless document
-
-          raise Error, "Schema #{File.basename(document.url)} uses wildcard " \
-                       "or mixed content or substitution groups, which " \
-                       "cannot bind"
         end
 
         # Hydration follows the declared type, so a derived type's content

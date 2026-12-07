@@ -288,6 +288,31 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmlDataLoader do
       end.to raise_error(described_class::Error, /wildcard or mixed content/)
     end
 
+    it "binds past a substitution group the root never reaches" do
+      root = '<xs:complexType name="Plain"><xs:sequence>' \
+             '<xs:element name="label" type="xs:string"/></xs:sequence>' \
+             '</xs:complexType><xs:element name="Catalog" type="a:Plain"/>' \
+             '<xs:element name="head2" type="xs:string"/>' \
+             '<xs:element name="Extra" substitutionGroup="a:head2"/>'
+      model = load_files(
+        root, '<xs:element name="unused" type="xs:string"/>',
+        '<a:Catalog xmlns:a="urn:a"><a:label>Kept</a:label></a:Catalog>'
+      ).fetch("Catalog")
+      expect(model.label).to eq("Kept")
+    end
+
+    it "rejects a substitution group the root reaches" do
+      root = '<xs:complexType name="Plain"><xs:sequence>' \
+             '<xs:element ref="a:Extra"/></xs:sequence></xs:complexType>' \
+             '<xs:element name="Catalog" type="a:Plain"/>' \
+             '<xs:element name="Extra" substitutionGroup="Catalog" ' \
+             'type="xs:string"/>'
+      expect do
+        load_files(root, '<xs:element name="unused" type="xs:string"/>',
+                   '<a:Catalog xmlns:a="urn:a"><a:Extra>x</a:Extra></a:Catalog>')
+      end.to raise_error(described_class::Error, /wildcard or mixed content/)
+    end
+
     it "keeps a renamed type apart from a type with the generated name" do
       root = '<xs:complexType name="Date"><xs:sequence>' \
              '<xs:element name="first" type="xs:string"/></xs:sequence>' \

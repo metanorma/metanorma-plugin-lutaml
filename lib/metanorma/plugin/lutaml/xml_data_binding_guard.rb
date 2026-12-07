@@ -62,6 +62,7 @@ module Metanorma
           reject_declared_namespaces
           reject_derived_simple_content
           reject_all_groups
+          reject_open_content
           reject_anonymous_unions
           reject_redefined_groups
           reject_content_attributes
@@ -80,6 +81,20 @@ module Metanorma
           end
           removed.each(&:remove)
           removed.any?
+        end
+
+        # Rewrites every accepted union — members that are all text, named or
+        # anonymous — to name the text builtin directly, the one shape the
+        # compiler keeps the value through. Mutates the parsed documents in
+        # place, before they are compiled or written out.
+        def normalize_text_unions
+          each_reachable("union").each do |union, owner|
+            next if union.xpath("*[local-name()='simpleType']").empty?
+            next unless text_union?(union, owner)
+
+            union.xpath("*[local-name()='simpleType']").each(&:remove)
+            union["memberTypes"] = text_reference(union)
+          end
         end
 
         # The namespace a prefix (nil for none) names where +node+ is: the
@@ -320,23 +335,116 @@ module Metanorma
                 "Schema uses xs:all, whose children cannot bind"
         end
 
-        # The compiler skips a union's anonymous member types. The value
-        # is kept only when a named member already accepts any text.
+        # Wildcards, substitution groups and mixed content cannot bind —
+        # but only where the root reaches them: unreferenced globals carry
+        # nothing the instance could bind and are pruned before compilation.
+        # A reachable head element makes its substitution cluster live even
+        # when no member is referenced: the instance may carry a member
+        # where the compiler expects the head. The root declaration is
+        # exempt: the loader binds that element by name.
+        def reject_open_content
+          heads = substitution_heads
+          each_reachable("any", "anyAttribute").each do |node, _|
+            raise unbindable_content_error(node)
+          end
+          each_reachable("element").each do |node, owner|
+            raise unbindable_content_error(node) if node["substitutionGroup"]
+            next if node.equal?(@declaration)
+            next unless heads.include?([:element, owner, node["name"]])
+
+            raise unbindable_content_error(node)
+          end
+          each_reachable("complexType").each do |type, _|
+            next unless %w[true 1].include?(type["mixed"].to_s)
+
+            raise unbindable_content_error(type)
+          end
+        end
+
+        def substitution_heads
+          @documents.flat_map do |document, namespace|
+            document
+              .xpath("//*[local-name()='element' and @substitutionGroup]")
+              .map do |node|
+                reference_key(node, :element, node["substitutionGroup"],
+                              namespace)
+              end
+          end.to_set
+        end
+
+        def unbindable_content_error(node)
+          XmlDataLoader::Error.new(
+            "Schema #{File.basename(@urls[node.document.root].to_s)} uses " \
+            "wildcard or mixed content or substitution groups, which cannot bind",
+          )
+        end
+
+        # The compiler skips a union's anonymous member types. A union whose
+        # members are all text binds its value as text — it is rewritten to
+        # carry the text builtin as its named member before compilation
+        # (normalize_text_unions); any other anonymous member would keep the
+        # value from binding and is refused.
         def reject_anonymous_unions
           each_reachable("union").each do |union, owner|
             next if union.xpath("*[local-name()='simpleType']").empty?
-            next if text_member?(union, owner)
+            next if text_union?(union, owner)
 
             raise XmlDataLoader::Error,
                   "Union with anonymous member types cannot bind its values"
           end
         end
 
-        def text_member?(union, owner)
-          union["memberTypes"].to_s.split.any? do |reference|
-            _, namespace, local = reference_key(union, :type, reference, owner)
-            namespace == XSD && TEXT_TYPES.include?(local)
+        def text_union?(union, owner)
+          text_union_members?(union, owner, {})
+        end
+
+        def text_union_members?(union, owner, seen)
+          anonymous = union.xpath("*[local-name()='simpleType']")
+          named = union["memberTypes"].to_s.split
+          anonymous.all? { |member| text_anonymous_member?(member, owner, seen) } &&
+            named.all? { |reference| text_type?(union, reference, owner, seen) }
+        end
+
+        def text_anonymous_member?(member, owner, seen)
+          restriction = member.at_xpath("*[local-name()='restriction']")
+          return false unless restriction
+
+          text_type?(restriction, restriction["base"].to_s, owner, seen)
+        end
+
+        # Follows named simpleTypes through their restrictions until a text
+        # builtin; a cycle, a dangling reference or a non-text builtin is
+        # not text.
+        def text_type?(node, reference, owner, seen)
+          _, namespace, local = reference_key(node, :type, reference, owner)
+          return TEXT_TYPES.include?(local) if namespace == XSD
+          return false if seen[[namespace, local]]
+
+          seen[[namespace, local]] = true
+          types = @index.fetch([:type, namespace, local], [])
+          return false if types.empty?
+
+          types.all? do |type, type_owner|
+            text_type_node?(type, type_owner, seen)
           end
+        end
+
+        def text_type_node?(type, owner, seen)
+          union = type.at_xpath("*[local-name()='union']")
+          return text_union_members?(union, owner, seen) if union
+
+          restriction = type.at_xpath("*[local-name()='restriction']")
+          return false unless restriction
+
+          text_type?(restriction, restriction["base"].to_s, owner, seen)
+        end
+
+        # The XSD namespace may be declared under any prefix; memberTypes
+        # must use the spelling this document resolves.
+        def text_reference(union)
+          prefix = union.in_scope_namespaces
+                        .find { |space| space.href == XSD }&.prefix
+          prefix ? "#{prefix}:string" : "string"
         end
 
         # The loader does not follow xs:redefine, so the redefined group's
