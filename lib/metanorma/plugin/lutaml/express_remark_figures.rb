@@ -111,12 +111,100 @@ module Metanorma
             drop_class.include(DropMethods)
           end
 
+          # Copies +file+ to +destination+ and records the copy, and
+          # every folder created to hold it, for removal when the
+          # process ends.
+          def stage(file, destination)
+            StagedCopies.stage(file, destination)
+          end
+
+          # Removes the copies this process staged, and the folders it
+          # created for them that are empty again. Runs when the
+          # process ends; a caller that compiles several documents in
+          # one process may call it after each.
+          def remove_staged_copies
+            StagedCopies.remove
+          end
+
           private
 
           def remark_item_class
             return unless defined?(::Expressir::Model::Declarations::RemarkItem)
 
             ::Expressir::Model::Declarations::RemarkItem
+          end
+        end
+
+        # The record of what staging wrote into the document's
+        # directory. The copies serve one compile: the figure must be on
+        # disk where asciidoctor and metanorma's image check look for
+        # it, and the compiled document embeds it. Nothing reads the
+        # copy afterwards, and the directory is the document's source
+        # tree, so the copies are removed when the process ends (#371,
+        # item 2). Only what staging itself wrote is removed: a figure
+        # that was in place before the build is never recorded. Entries
+        # carry the pid that wrote them, so a forked child leaves its
+        # parent's copies alone.
+        module StagedCopies
+          @entries = []
+          @mutex = Mutex.new
+          @hooked = false
+
+          class << self
+            def stage(file, destination)
+              created = missing_directories(File.dirname(destination))
+              FileUtils.mkdir_p(File.dirname(destination))
+              FileUtils.cp(file, destination)
+              @mutex.synchronize do
+                @entries << [Process.pid, destination, created]
+                hook
+              end
+            end
+
+            def remove
+              mine = claim_own_entries
+              mine.each { |_, file, _| FileUtils.rm_f(file) }
+              mine.flat_map(&:last).uniq.sort_by { |dir| -dir.length }
+                .each { |dir| remove_if_empty(dir) }
+            end
+
+            private
+
+            def claim_own_entries
+              @mutex.synchronize do
+                own, @entries = @entries.partition do |entry|
+                  entry.first == Process.pid
+                end
+                own
+              end
+            end
+
+            def hook
+              return if @hooked
+
+              @hooked = true
+              at_exit { remove }
+            end
+
+            # The folders mkdir_p is about to create, deepest last.
+            def missing_directories(directory)
+              missing = []
+              until File.exist?(directory)
+                missing.unshift(directory)
+                parent = File.dirname(directory)
+                break if parent == directory
+
+                directory = parent
+              end
+              missing
+            end
+
+            def remove_if_empty(directory)
+              Dir.rmdir(directory) if File.directory?(directory) &&
+                Dir.empty?(directory)
+            rescue SystemCallError
+              nil
+            end
           end
         end
 
@@ -270,13 +358,11 @@ module Metanorma
                                  target)
               return target if File.file?(unique)
 
-              FileUtils.mkdir_p(File.dirname(unique))
-              FileUtils.cp(file, unique)
+              ExpressRemarkFigures.stage(file, unique)
               return unique.sub("#{@imagesdir_directory}/", "")
             end
 
-            FileUtils.mkdir_p(File.dirname(staged))
-            FileUtils.cp(file, staged)
+            ExpressRemarkFigures.stage(file, staged)
             target
           end
 
@@ -315,13 +401,11 @@ module Metanorma
               staged_unique = File.join(@imagesdir_directory, unique)
               return unique if File.file?(staged_unique)
 
-              FileUtils.mkdir_p(File.dirname(staged_unique))
-              FileUtils.cp(file, staged_unique)
+              ExpressRemarkFigures.stage(file, staged_unique)
               return unique
             end
 
-            FileUtils.mkdir_p(@imagesdir_directory)
-            FileUtils.cp(file, staged)
+            ExpressRemarkFigures.stage(file, staged)
             flat
           end
         end

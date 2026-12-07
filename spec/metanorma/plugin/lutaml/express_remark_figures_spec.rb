@@ -417,4 +417,92 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRemarkFigures do
       expect(second_key).to eq(first_key)
     end
   end
+
+  # The staged copies serve one compile: the document embeds its figures,
+  # so nothing reads the copies afterwards. Left in place they sit in
+  # the source tree of the document, untracked (#371, item 2).
+  describe "staged copies are removed after the build" do
+    let(:imagesdir) { "images" }
+    let(:images_directory) { File.join(docfile_directory, "images") }
+    let(:staged) { File.join(images_directory, diagram_name) }
+
+    before { FileUtils.mkdir_p(docfile_directory) }
+    after { described_class.remove_staged_copies }
+
+    it "removes the copy it staged and keeps the schema's figure" do
+      decorated_schema
+      expect(File.file?(staged)).to be(true)
+
+      described_class.remove_staged_copies
+
+      expect(File.exist?(staged)).to be(false)
+      expect(File.file?(File.join(schema_directory, diagram_name)))
+        .to be(true)
+    end
+
+    it "removes the folder it created for the copies" do
+      decorated_schema
+
+      described_class.remove_staged_copies
+
+      expect(File.exist?(images_directory)).to be(false)
+      expect(File.directory?(docfile_directory)).to be(true)
+    end
+
+    it "keeps a folder that held other files" do
+      FileUtils.mkdir_p(images_directory)
+      own = File.join(images_directory, "own-figure.svg")
+      File.write(own, "<svg/>")
+      decorated_schema
+
+      described_class.remove_staged_copies
+
+      expect(File.file?(own)).to be(true)
+      expect(File.exist?(staged)).to be(false)
+    end
+
+    it "keeps a figure that was in place before the build" do
+      FileUtils.mkdir_p(images_directory)
+      FileUtils.touch(staged)
+      decorated_schema
+
+      described_class.remove_staged_copies
+
+      expect(File.file?(staged)).to be(true)
+    end
+
+    it "removes a copy staged under a digest folder, and the folder" do
+      FileUtils.mkdir_p(images_directory)
+      File.write(staged, "ANOTHER FIGURE OF THE SAME NAME")
+      decorated_schema
+      unique = Dir[File.join(images_directory, "*", diagram_name)]
+      expect(unique.length).to eq(1)
+
+      described_class.remove_staged_copies
+
+      expect(File.exist?(unique.first)).to be(false)
+      expect(File.exist?(File.dirname(unique.first))).to be(false)
+      expect(File.read(staged)).to eq("ANOTHER FIGURE OF THE SAME NAME")
+    end
+
+    it "leaves the copies of another process alone" do
+      decorated_schema
+      allow(Process).to receive(:pid).and_return(Process.pid + 1)
+
+      described_class.remove_staged_copies
+
+      expect(File.file?(staged)).to be(true)
+    end
+
+    it "removes nothing on a second call" do
+      decorated_schema
+      described_class.remove_staged_copies
+      FileUtils.mkdir_p(images_directory)
+      FileUtils.touch(staged)
+
+      described_class.remove_staged_copies
+
+      expect(File.file?(staged)).to be(true)
+    end
+  end
 end
