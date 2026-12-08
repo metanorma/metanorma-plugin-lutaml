@@ -2,6 +2,7 @@
 
 require "digest"
 require "fileutils"
+require "json"
 require "pathname"
 
 module Metanorma
@@ -122,7 +123,14 @@ module Metanorma
           # created for them that are empty again. Runs when the
           # process ends; a caller that compiles several documents in
           # one process may call it after each.
-          def remove_staged_copies
+          #
+          # With +manifest+, removes the copies that file records
+          # instead, and then the file: the call of the process that
+          # set STAGED_FIGURES_MANIFEST_ENV for its compiling
+          # processes, made once nothing reads the copies any more.
+          def remove_staged_copies(manifest: nil)
+            return StagedCopies.remove_recorded(manifest) if manifest
+
             StagedCopies.remove
           end
 
@@ -145,6 +153,15 @@ module Metanorma
         # that was in place before the build is never recorded. Entries
         # carry the pid that wrote them, so a forked child leaves its
         # parent's copies alone.
+        # Names a file. A process that finds the variable set leaves
+        # its staged copies in place and appends their record to that
+        # file, one JSON object a line. It is for a build that compiles
+        # in one process and reads the copies in another: the
+        # orchestrator sets it for its compiling processes and calls
+        # remove_staged_copies(manifest: file) when the build is done.
+        STAGED_FIGURES_MANIFEST_ENV =
+          "METANORMA_LUTAML_STAGED_FIGURES_MANIFEST"
+
         module StagedCopies
           @entries = []
           @mutex = Mutex.new
@@ -155,6 +172,9 @@ module Metanorma
               created = missing_directories(File.dirname(destination))
               FileUtils.mkdir_p(File.dirname(destination))
               FileUtils.cp(file, destination)
+              manifest = deferred_manifest
+              return record(manifest, destination, created) if manifest
+
               @mutex.synchronize do
                 @entries << [Process.pid, destination, created]
                 hook
@@ -162,13 +182,49 @@ module Metanorma
             end
 
             def remove
-              mine = claim_own_entries
-              mine.each { |_, file, _| FileUtils.rm_f(file) }
-              mine.flat_map(&:last).uniq.sort_by { |dir| -dir.length }
-                .each { |dir| remove_if_empty(dir) }
+              remove_entries(claim_own_entries)
+            end
+
+            # Removes what +manifest+ records, then the manifest.
+            def remove_recorded(manifest)
+              return unless File.file?(manifest)
+
+              remove_entries(read_records(manifest))
+              FileUtils.rm_f(manifest)
             end
 
             private
+
+            def remove_entries(entries)
+              entries.each { |_, file, _| FileUtils.rm_f(file) }
+              entries.flat_map(&:last).uniq.sort_by { |dir| -dir.length }
+                .each { |dir| remove_if_empty(dir) }
+            end
+
+            def deferred_manifest
+              path = ENV.fetch(STAGED_FIGURES_MANIFEST_ENV, nil)
+              path unless path.nil? || path.empty?
+            end
+
+            # One line a copy, written under a lock: several compiling
+            # processes append to the same file.
+            def record(manifest, destination, created)
+              line = JSON.generate("file" => destination,
+                                   "directories" => created)
+              File.open(manifest, "a") do |file|
+                file.flock(File::LOCK_EX)
+                file.puts(line)
+              end
+            end
+
+            def read_records(manifest)
+              File.readlines(manifest, chomp: true).filter_map do |line|
+                entry = JSON.parse(line)
+                [nil, entry.fetch("file"), entry.fetch("directories")]
+              rescue JSON::ParserError, KeyError
+                nil
+              end
+            end
 
             def claim_own_entries
               @mutex.synchronize do

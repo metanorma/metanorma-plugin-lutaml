@@ -505,4 +505,86 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRemarkFigures do
       expect(File.file?(staged)).to be(true)
     end
   end
+
+  # A staged collection build compiles each document in a process of its
+  # own and renders the pages afterwards, in the parent, from the copies
+  # on disk. The compiling process must then leave its copies in place
+  # and hand their record to the parent, which removes them when the
+  # site is assembled.
+  describe "removal deferred to another process" do
+    let(:imagesdir) { "images" }
+    let(:images_directory) { File.join(docfile_directory, "images") }
+    let(:staged) { File.join(images_directory, diagram_name) }
+    let(:manifest) { File.join(docfile_directory, "staged-figures.jsonl") }
+    let(:variable) { described_class::STAGED_FIGURES_MANIFEST_ENV }
+
+    around do |example|
+      FileUtils.mkdir_p(docfile_directory)
+      previous = ENV.fetch(variable, nil)
+      ENV[variable] = manifest
+      example.run
+    ensure
+      ENV[variable] = previous
+      described_class.remove_staged_copies(manifest: manifest)
+    end
+
+    it "leaves the copy in place when the staging process ends" do
+      decorated_schema
+
+      described_class.remove_staged_copies
+
+      expect(File.file?(staged)).to be(true)
+    end
+
+    it "removes the recorded copy, its folder and the record on request" do
+      decorated_schema
+
+      described_class.remove_staged_copies(manifest: manifest)
+
+      expect(File.exist?(staged)).to be(false)
+      expect(File.exist?(images_directory)).to be(false)
+      expect(File.exist?(manifest)).to be(false)
+      expect(File.file?(File.join(schema_directory, diagram_name)))
+        .to be(true)
+    end
+
+    it "keeps a figure that was in place before the build" do
+      FileUtils.mkdir_p(images_directory)
+      FileUtils.touch(staged)
+      decorated_schema
+
+      described_class.remove_staged_copies(manifest: manifest)
+
+      expect(File.file?(staged)).to be(true)
+    end
+
+    it "accepts a record that no process wrote" do
+      expect { described_class.remove_staged_copies(manifest: manifest) }
+        .not_to raise_error
+    end
+
+    it "removes in the parent what a child process staged and left" do
+      source = File.join(schema_directory, diagram_name)
+      library = File.expand_path("../../../../lib", __dir__)
+      script = <<~RUBY
+        require "metanorma/plugin/lutaml/express_remark_figures"
+        Metanorma::Plugin::Lutaml::ExpressRemarkFigures
+          .stage(ARGV.fetch(0), ARGV.fetch(1))
+      RUBY
+      decorated_schema
+      FileUtils.rm_rf(images_directory)
+      FileUtils.rm_f(manifest)
+
+      finished = system({ variable => manifest }, RbConfig.ruby,
+                        "-I", library, "-e", script, source, staged)
+
+      expect(finished).to be(true)
+      expect(File.file?(staged)).to be(true)
+
+      described_class.remove_staged_copies(manifest: manifest)
+
+      expect(File.exist?(staged)).to be(false)
+      expect(File.exist?(images_directory)).to be(false)
+    end
+  end
 end
