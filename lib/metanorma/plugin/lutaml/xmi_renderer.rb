@@ -108,7 +108,13 @@ module Metanorma
             document, tmpl
           )
 
-          ::Liquid::Template.parse(File.read(rel_tmpl_path))
+          # Parse through the plugin's Liquid environment so the custom
+          # filters (including lutaml_join_index) resolve in user
+          # templates.
+          ::Liquid::Template.parse(
+            File.read(rel_tmpl_path),
+            environment: Utils.create_liquid_environment,
+          )
         end
 
         def get_name_path(attrs)
