@@ -35,7 +35,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "lutaml-graphviz"
   spec.add_dependency "lutaml-jsonschema", "~> 0.1", ">= 0.1.29"
-  spec.add_dependency "lutaml-model", "~> 0.8.204"
+  spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "lutaml-uml", "~> 1.0", ">= 1.0.4"
   spec.add_dependency "moxml", "~> 0.6.35"
   spec.add_dependency "ogc-gml", "~> 1.1"
