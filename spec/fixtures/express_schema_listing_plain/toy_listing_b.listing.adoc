@@ -1,0 +1,13 @@
+[source%unnumbered,subs="+macros"]
+----
+SCHEMA toy_listing_b;
+
+REFERENCE FROM <<exp.toy_listing_a,toy_listing_a>>
+  (<<toy_listing_a.toy_entity,toy_entity>>);
+
+ENTITY toy_holder;
+  held : <<toy_listing_a.toy_entity,toy_entity>>;
+END_ENTITY;
+
+END_SCHEMA;
+----
