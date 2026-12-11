@@ -4,9 +4,10 @@ module Metanorma
   module Plugin
     module Lutaml
       # The liquid-facing source listing for a schema: a complete
-      # asciidoctor source block around Schema#formatted_hyperlinked_adoc
-      # (including the schema's own remark, spliced in by the adapter),
-      # whose fence is computed from the content so that no dash run
+      # asciidoctor source block around the plain schema, expressir's own
+      # Schema#formatted_hyperlinked_adoc (no remark tag of the annotation
+      # part; those print in the document clauses), whose fence is
+      # computed from the content so that no dash run
       # inside remark prose can close the listing early — 43 of the 125
       # SRL schema listings close early under the templates' hardcoded
       # two-dash fence — the figure blocks re-emitted after it carry
@@ -94,6 +95,17 @@ module Metanorma
             [stripped, figures.reject(&:empty?)]
           end
 
+          # The listing source: the plain schema, which is expressir's
+          # own hyperlinked adoc face (no remark tag since expressir
+          # 2.4.89; plain remarks kept). It is bound from the class
+          # because a decorated schema's singleton face prints the remark
+          # items and splices the schema prose; those print in the
+          # document clauses, not in the schema listing.
+          def plain_source(schema)
+            schema_class.instance_method(:formatted_hyperlinked_adoc)
+              .bind(schema).call.to_s
+          end
+
           private
 
           def dedent(body)
@@ -121,10 +133,11 @@ module Metanorma
         # anyway).
         module DropMethods
           def formatted_hyperlinked_adoc_listing
-            source, figures = ExpressSchemaListing
+            _decorated, figures = ExpressSchemaListing
               .extract_expressg_figures(
                 @object.formatted_hyperlinked_adoc.to_s,
               )
+            source = ExpressSchemaListing.plain_source(@object)
             fence = ExpressSchemaListing.fence(source)
             # The figure macros are bare basenames — the adapter stages
             # the files and rewrites the remarks at decoration time — so
