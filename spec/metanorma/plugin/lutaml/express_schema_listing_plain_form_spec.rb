@@ -13,8 +13,9 @@ require "metanorma/plugin/lutaml/express_schema_listing"
 #
 # The sample carries every kind of remark tag the decorated faces print:
 # the schema description and its __ items, enumeration items, ARRAY
-# element keys, an attribute element key and keys whose target the schema
-# does not declare.
+# element keys, an attribute element key, an informal proposition (which
+# the decorated faces print as a `--IP1:` line) and keys whose target the
+# schema does not declare.
 RSpec.describe Metanorma::Plugin::Lutaml::ExpressSchemaListing,
                "plain form of the schema listing" do
   let(:fixtures) do
@@ -58,8 +59,18 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressSchemaListing,
         .to include("kind : <<toy_listing_a.toy_kind,toy_kind>>;")
     end
 
+    it "prints no informal proposition" do
+      expect(listing_a).not_to include("IP1")
+    end
+
     it "keeps the WHERE rule expression" do
       expect(listing_a.lines).to include("  WR1: SELF.x + 1 > (0);\n")
+    end
+
+    it "keeps the AsciiDoc escapes of the listing face" do
+      expect(listing_a).to include("+++(+++")
+      expect(listing_a).to include("pass:[+]1")
+      expect(listing_a).to include("stem:\\[x]")
     end
   end
 
