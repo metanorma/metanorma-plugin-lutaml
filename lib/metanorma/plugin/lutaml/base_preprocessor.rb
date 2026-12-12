@@ -43,7 +43,7 @@ module Metanorma
             document: document,
             input_lines: input_lines,
             express_indexes: express_indexes,
-          )
+          ).flat_map { |l| l.include?("\n") ? l.split("\n", -1) : l }
 
           Asciidoctor::PreprocessorNoIfdefsReader.new(document, result_content)
         end
