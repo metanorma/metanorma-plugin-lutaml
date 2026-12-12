@@ -31,7 +31,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "ceradoc-html", "~> 1.1.24"
   spec.add_dependency "ea", "~> 0.6.190"
   spec.add_dependency "expressir", "~> 2.5.0"
-  spec.add_dependency "isodoc", ">= 3.5.0"
+  spec.add_dependency "metanorma", "~> 3.0"
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "lutaml-graphviz"
   spec.add_dependency "lutaml-jsonschema", "~> 0.1", ">= 0.1.29"
