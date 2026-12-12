@@ -74,6 +74,8 @@ module Metanorma
                "metanorma/plugin/lutaml/lutaml_xsd_preprocessor"
       autoload :ParseError, "metanorma/plugin/lutaml/parse_error"
       autoload :XmiParseCache, "metanorma/plugin/lutaml/xmi_parse_cache"
+      autoload :SliceGraphCache,
+               "metanorma/plugin/lutaml/slice_graph_cache"
       autoload :XmiPartialLoadRegistry,
                "metanorma/plugin/lutaml/xmi_partial_load_registry"
       autoload :XmiPartialLoadPreprocessor,
