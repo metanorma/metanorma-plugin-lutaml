@@ -11,13 +11,19 @@ module Metanorma
         def initialize(max_size: 50)
           @parse_cache = CacheStore.new(max_size: max_size)
           @drop_cache = CacheStore.new(max_size: max_size)
+          @slice_cache = SliceGraphCache.new
         end
 
         # slice: a XmiPartialLoadRegistry token; when given, the macro parses
-        # the package slice prepared for it instead of the whole source
+        # the package slice prepared for it instead of the whole source.
+        # Slice graphs are kept under a byte budget, not unboundedly: the
+        # table macros of a large document walk dozens of packages whose
+        # parsed closures overlap, and holding every graph at once costs
+        # more than the source export itself.
         def fetch(full_path, retain: true, slice: nil)
           key = slice || full_path
           return fetch_unretained(full_path, slice) unless retain
+          return fetch_slice(full_path, slice) if slice
 
           @parse_cache.fetch_or_store(key) do
             load_parsed(full_path, slice)
@@ -40,12 +46,26 @@ module Metanorma
         def clear
           @parse_cache.clear
           @drop_cache.clear
+          @slice_cache.clear
+        end
+
+        # Slice graphs of the document that just finished compiling are
+        # dead weight for the next one; called when its slice preparation
+        # retires the previous document's macros.
+        def clear_slices
+          @slice_cache.clear
         end
 
         private
 
         def key_for(full_path, slice)
           slice || full_path
+        end
+
+        def fetch_slice(full_path, slice)
+          @slice_cache.fetch(slice) do
+            load_parsed(full_path, slice)
+          end
         end
 
         # The prepared slice is parsed whole: assembling it already

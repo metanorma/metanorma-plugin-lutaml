@@ -70,6 +70,12 @@ module Metanorma
             @slices[token]
           end
 
+          # Byte size of a prepared slice; the parse cache uses it as the
+          # cost proxy for budgeting the slice graphs.
+          def slice_bytes(token)
+            @slices[token]&.bytesize
+          end
+
           def slice?(xmi_path)
             return false unless @registry
 
@@ -80,6 +86,11 @@ module Metanorma
           def reset!
             @registry = nil
             @slices = nil
+            # the previous document's slice graphs hold nothing the next
+            # document reads; retire them before new slices are prepared
+            if defined?(XmiCache::XMI_PARSE_CACHE)
+              XmiCache::XMI_PARSE_CACHE.clear_slices
+            end
             @docfile = nil
             @whole_load_warned = []
           end
