@@ -125,10 +125,11 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressSchemaListing do
 
   describe "the liquid drop method" do
     # The listing is a COMPLETE block: heading, computed fence, the
-    # schema's rendered source (with the schema prose spliced in by the
-    # adapter) and the same fence — so no dash run inside remark prose
-    # can close the listing early (43 of the 125 SRL schema listings
-    # close early under the templates' hardcoded two-dash fence).
+    # plain schema (the EXPRESS source with its plain remarks; no remark
+    # tag, the schema prose included) and the same fence — so no dash
+    # run inside a plain remark can close the listing early (43 of the
+    # 125 SRL schema listings close early under the templates' hardcoded
+    # two-dash fence).
     let(:schema_directory) { Dir.mktmpdir }
     let(:schema_file) { File.join(schema_directory, "listing_schema.exp") }
     let(:document) do
@@ -169,13 +170,17 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressSchemaListing do
       repository.schemas.first
     end
 
-    context "with remark prose carrying dash runs" do
+    context "with a plain remark carrying dash runs" do
       let(:schema) do
         write_schema_file(<<~EXP)
           SCHEMA listing_schema;
 
           (*"listing_schema"
           Intro prose.
+          *)
+
+          (*
+          Plain remark.
 
           ----
           dashed block
@@ -237,9 +242,9 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressSchemaListing do
         expect(template.render("schema" => schema.to_liquid)).to eq(listing)
       end
 
-      it "prints the schema prose exactly once" do
-        expect(listing_of(schema).scan('(*"listing_schema"').length)
-          .to eq(1)
+      it "prints no schema prose" do
+        expect(listing_of(schema)).not_to include('(*"listing_schema"')
+        expect(listing_of(schema)).not_to include("Intro prose.")
       end
     end
 
@@ -282,7 +287,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressSchemaListing do
 
         expect(inside.join("\n")).to include("END_SCHEMA")
         expect(inside.join("\n")).to include("ENTITY point;")
-        expect(inside.join("\n")).to include('(*"listing_schema"')
+        expect(inside.join("\n")).not_to include('(*"listing_schema"')
         expect(inside.join("\n")).not_to include("[.svgmap]")
         expect(inside.join("\n")).not_to include("image::diag1.svg")
         expect(inside.join("\n")).not_to include("__expressg")
