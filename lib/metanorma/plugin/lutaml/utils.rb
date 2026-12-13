@@ -164,7 +164,12 @@ module Metanorma
 
           # If there is cache and "force read" not set.
           if !force_read && cache_full_path && File.file?(cache_full_path)
-            return load_express_repo_from_cache(cache_full_path)
+            cached = load_express_repo_from_cache(cache_full_path)
+            return cached if cached
+
+            # A corrupted or stale cache is a miss, not an error: drop
+            # it and parse the sources below.
+            ::Expressir::Cache.invalidate(cache_full_path)
           end
 
           # If there is no cache or "force read" is set.
@@ -199,20 +204,20 @@ module Metanorma
           # nil
         end
 
+        # Reads the Expressir parse cache through the facade: a missing,
+        # corrupted or stale cache reads as nil (a miss), never as one of
+        # expressir's internal errors.
         def load_express_repo_from_cache(path)
           ExpressRepositoryCache.fetch_or_store(
             ExpressRepositoryCache.file_key(path),
           ) do
-            ::Expressir::Express::Cache.from_file(path)
+            ::Expressir::Cache.load(path)
           end
         end
 
         def save_express_repo_to_cache(path, repository, document)
           root_path = Pathname.new(relative_file_path(document, ""))
-          Expressir::Express::Cache
-            .to_file(path,
-                     repository,
-                     root_path: root_path)
+          ::Expressir::Cache.store(path, repository, root_path: root_path)
         end
 
         def load_express_repo_from_path(document, path)
