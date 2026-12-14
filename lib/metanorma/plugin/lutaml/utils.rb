@@ -66,15 +66,32 @@ module Metanorma
             include_path, template_path
           ].compact
 
-          if template_path
-            template_string = File.read(template_path)
-          end
-
-          liquid_template = ::Liquid::Template
-            .parse(template_string, environment: create_liquid_environment)
-          liquid_template.registers[:file_system] =
-            ::Metanorma::Plugin::Lutaml::Liquid::LocalFileSystem
-              .new(include_paths, ["%s.liquid", "_%s.liquid", "_%s.adoc"])
+          file_system = ::Metanorma::Plugin::Lutaml::Liquid::LocalFileSystem
+            .new(include_paths, ["%s.liquid", "_%s.liquid", "_%s.adoc"])
+          liquid_template = if template_path
+                              LiquidTemplateCache.fetch_or_store_file(
+                                template_path,
+                                owner: "Utils.render_liquid_string",
+                              ) do
+                                ::Liquid::Template.parse(
+                                  File.read(template_path),
+                                  environment: create_liquid_environment,
+                                )
+                              end
+                            else
+                              LiquidTemplateCache.fetch_or_store(
+                                template_string,
+                                owner: "Utils.render_liquid_string",
+                              ) do
+                                ::Liquid::Template.parse(
+                                  template_string,
+                                  environment: create_liquid_environment,
+                                )
+                              end
+                            end
+          LiquidTemplateCache.prepare_for_render(
+            liquid_template, file_system: file_system
+          )
           rendered_string = liquid_template
             .render(document_context(document, contexts),
                     strict_variables: false,
@@ -97,15 +114,16 @@ module Metanorma
         end
 
         def create_liquid_environment
-          ::Liquid::Environment.new.tap do |liquid_env|
-            liquid_env.register_tag(
-              "keyiterator",
-              ::Metanorma::Plugin::Lutaml::Liquid::CustomBlocks::KeyIterator,
-            )
-            liquid_env.register_filter(
-              ::Metanorma::Plugin::Lutaml::Liquid::CustomFilters,
-            )
-          end
+          @create_liquid_environment ||=
+            ::Liquid::Environment.new.tap do |liquid_env|
+              liquid_env.register_tag(
+                "keyiterator",
+                ::Metanorma::Plugin::Lutaml::Liquid::CustomBlocks::KeyIterator,
+              )
+              liquid_env.register_filter(
+                ::Metanorma::Plugin::Lutaml::Liquid::CustomFilters,
+              )
+            end
         end
 
         def processed_lines(document, input_lines)

@@ -161,7 +161,7 @@ module Metanorma
         def xml_binding?(definition_file, instance_file)
           xsd = File.extname(definition_file).downcase == ".xsd"
           xml = instance_file &&
-                File.extname(instance_file).downcase == ".xml"
+            File.extname(instance_file).downcase == ".xml"
           if xsd && !xml
             raise StandardError, "XSD definitions require an XML instance file"
           elsif xml && !xsd
@@ -191,16 +191,24 @@ module Metanorma
 
         def render_provider_template(document, lines, provider, # rubocop:disable Metrics/ParameterLists
                                      context_name, options)
-          arguments, options = provider_arguments(options)
+          arguments, clean_options = provider_arguments(options)
           data = DataProviders.query(provider[:name], provider[:query],
                                      arguments)
-          parsed_template = template(lines)
-          parsed_template.registers[:file_system] =
-            build_file_system(document, options)
+          parsed_template = prepared_template(document, lines, clean_options)
           [parsed_template.render(context_name => data)]
         rescue StandardError => e
           log_block_failure(e)
           raise e
+        end
+
+        def prepared_template(document, lines, options)
+          file_system = build_file_system(document, options)
+          parsed_template = LiquidTemplateCache.fetch_or_store(
+            lines.join("\n"), owner: self.class.name
+          ) { template(lines) }
+          LiquidTemplateCache.prepare_for_render(
+            parsed_template, file_system: file_system
+          )
         end
 
         def provider_arguments(options)
@@ -222,9 +230,7 @@ module Metanorma
         end
 
         def render_liquid(lines, document, options, context_name, instances)
-          parsed_template = template(lines)
-          parsed_template.registers[:file_system] =
-            build_file_system(document, options)
+          parsed_template = prepared_template(document, lines, options)
           parsed_template.render(context_name => instances)
         end
 
@@ -233,10 +239,16 @@ module Metanorma
         # text is never written into the document.
         def render_xml_liquid(lines, document, options, context_name,
                               instances)
-          parsed_template = ::Liquid::Template.parse(lines.join("\n"),
-                                                     error_mode: :strict)
-          parsed_template.registers[:file_system] =
-            build_file_system(document, options)
+          file_system = build_file_system(document, options)
+          source = lines.join("\n")
+          parsed_template = LiquidTemplateCache.fetch_or_store(
+            source,
+            owner: "#{self.class.name}#render_xml_liquid",
+            parse_options: { error_mode: :strict },
+          ) { ::Liquid::Template.parse(source, error_mode: :strict) }
+          LiquidTemplateCache.prepare_for_render(
+            parsed_template, file_system: file_system
+          )
           parsed_template.render!({ context_name => instances },
                                   strict_variables: true,
                                   strict_filters: true)

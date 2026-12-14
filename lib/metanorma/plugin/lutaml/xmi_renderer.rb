@@ -73,7 +73,9 @@ module Metanorma
         end
 
         def render_table(context, context_name, parent, attrs) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-          table_tmpl = get_template(parent.document, attrs)
+          table_tmpl = LiquidTemplateCache.prepare_for_render(
+            get_template(parent.document, attrs),
+          )
           table_tmpl.assigns[context_name] = context
           table_tmpl.assigns["labels"] = TemplateI18n.labels_for(
             document: parent.document,
@@ -111,10 +113,14 @@ module Metanorma
           # Parse through the plugin's Liquid environment so the custom
           # filters (including lutaml_join_index) resolve in user
           # templates.
-          ::Liquid::Template.parse(
-            File.read(rel_tmpl_path),
-            environment: Utils.create_liquid_environment,
-          )
+          LiquidTemplateCache.fetch_or_store_file(
+            rel_tmpl_path, owner: "#{self.class.name}#get_template"
+          ) do
+            ::Liquid::Template.parse(
+              File.read(rel_tmpl_path),
+              environment: Utils.create_liquid_environment,
+            )
+          end
         end
 
         def get_name_path(attrs)

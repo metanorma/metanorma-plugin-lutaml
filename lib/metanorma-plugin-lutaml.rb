@@ -72,6 +72,8 @@ module Metanorma
                "metanorma/plugin/lutaml/lutaml_ea_uml_preprocessor"
       autoload :LutamlXsdPreprocessor,
                "metanorma/plugin/lutaml/lutaml_xsd_preprocessor"
+      autoload :LiquidTemplateCache,
+               "metanorma/plugin/lutaml/liquid_template_cache"
       autoload :ParseError, "metanorma/plugin/lutaml/parse_error"
       autoload :XmiParseCache, "metanorma/plugin/lutaml/xmi_parse_cache"
       autoload :SliceGraphCache,

@@ -114,8 +114,11 @@ module Metanorma
                                  template_path, options)
           schema = load_lutaml_file(document, file_path, options)
           template_file = Utils.relative_file_path(document, template_path)
-          tmpl = template([File.read(template_file, encoding: "UTF-8")])
-          tmpl.registers[:file_system] = build_file_system(document, options)
+          file_system = build_file_system(document, options)
+          tmpl = LiquidTemplateCache.fetch_or_store_file(
+            template_file, owner: self.class.name
+          ) { template([File.read(template_file, encoding: "UTF-8")]) }
+          LiquidTemplateCache.prepare_for_render(tmpl, file_system: file_system)
           tmpl.assigns[context_name] = schema.to_liquid
           tmpl.render
         end
