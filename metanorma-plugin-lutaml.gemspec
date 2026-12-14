@@ -30,7 +30,9 @@ Gem::Specification.new do |spec|
   spec.add_dependency "ceradoc-adoc", "~> 2.0.38"
   spec.add_dependency "ceradoc-html", "~> 1.1.24"
   spec.add_dependency "ea", "~> 0.6.190"
-  spec.add_dependency "expressir", "~> 2.5.0"
+  # 2.5.17 is the first release with the Expressir::Cache facade that
+  # Utils.load_express_repositories reads, invalidates and stores through.
+  spec.add_dependency "expressir", "~> 2.5.17"
   spec.add_dependency "metanorma", "~> 3.0.1"
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "lutaml-graphviz"
