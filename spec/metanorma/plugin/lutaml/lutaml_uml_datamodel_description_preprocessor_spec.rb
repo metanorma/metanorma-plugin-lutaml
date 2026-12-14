@@ -1120,5 +1120,46 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlUmlDatamodelDescriptionPreproces
         it_behaves_like "should contain xref objects", xref
       end
     end
+
+    context "when the model source is a QEA file" do
+      subject(:output) { metanorma_convert(input) }
+
+      let(:example_file) do
+        fixtures_path("ea_uml/20251010_current_plateau_v5.1.qea")
+      end
+      let(:config_file) do
+        fixtures_path("temporary_datamodel_description_qea_config.yml")
+      end
+      let(:input) do
+        <<~TEXT
+          = Document title
+          Author
+          :nodoc:
+          :novalid:
+          :no-isobib:
+          :imagesdir: spec/assets
+
+          [lutaml_uml_datamodel_description,#{example_file},#{config_file}]
+          --
+          --
+        TEXT
+      end
+
+      around do |example|
+        File.open(config_file, "w") do |file|
+          file.puts({ "packages" => ["bldg"] }.to_yaml)
+        end
+        example.run
+        FileUtils.rm_f(config_file)
+      end
+
+      it_behaves_like "should contain package content", "bldg"
+
+      it "renders the classes read from the QEA database" do
+        expect(output).to have_tag("table") do
+          with_tag "name", text: /Elements\ of(.*)bldg::Building/
+        end
+      end
+    end
   end
 end
