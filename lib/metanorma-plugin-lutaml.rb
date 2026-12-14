@@ -21,6 +21,7 @@ module Metanorma
       autoload :DataProviders, "metanorma/plugin/lutaml/data_providers"
       autoload :Data2TextPreprocessor,
                "metanorma/plugin/lutaml/data2_text_preprocessor"
+      autoload :EaSourceDocument, "metanorma/plugin/lutaml/ea_source_document"
       autoload :ExpressRemarkAdapter,
                "metanorma/plugin/lutaml/express_remark_adapter"
       autoload :ExpressRemarkFigures,

@@ -21,10 +21,7 @@ module Metanorma
         private
 
         def parse_result_document(full_path, guidance)
-          ::Ea::Xmi::Parser.serialize_to_liquid(
-            full_path,
-            guidance,
-          )
+          EaSourceDocument.liquid_drops(full_path, guidance)
         end
       end
     end
