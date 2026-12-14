@@ -134,8 +134,7 @@ module Metanorma
           block
         end
 
-        # rubocop:disable Metrics/AbcSize,Metrics/MethodLength,Metrics/ParameterLists
-        def gather_context_liquid_items(index_names:, document:,
+        def gather_context_liquid_items(index_names:, document:, # rubocop:disable Metrics/AbcSize,Metrics/MethodLength,Metrics/ParameterLists
                                         indexes:, options: {})
           index_names.map do |path|
             if indexes[path] && indexes[path][:model]
@@ -156,7 +155,6 @@ module Metanorma
             indexes[path]
           end
         end
-        # rubocop:enable Metrics/AbcSize,Metrics/MethodLength,Metrics/ParameterLists
 
         def render_liquid_template(document:, lines:, context_name:, # rubocop:disable Metrics/AbcSize,Metrics/MethodLength,Metrics/ParameterLists
                                    index_names:, options:, indexes:)
@@ -167,11 +165,15 @@ module Metanorma
             options: options.merge("document" => document)
           )
 
-          parsed_template = template(lines)
-          parsed_template.registers[:file_system] =
-            build_file_system(document, options)
+          file_system = build_file_system(document, options)
+          parsed_template = LiquidTemplateCache.fetch_or_store(
+            lines.join("\n"), owner: self.class.name
+          ) { template(lines) }
 
           all_items.map do |item|
+            LiquidTemplateCache.prepare_for_render(
+              parsed_template, file_system: file_system
+            )
             parsed_template.assigns[context_name] = item[:liquid_drop]
             parsed_template.assigns["ordered_schemas"] = reorder_schemas(
               item[:liquid_drop], options

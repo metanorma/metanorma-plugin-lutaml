@@ -114,13 +114,10 @@ module Metanorma
           options = match[:options] ? parse_options(match[:options].strip) : {}
 
           schema = load_lutaml_file(document, file_path, options)
-          schema_drop = update_repo(options, schema).to_liquid
-
           template_source = direct_template_source(document, match[:template],
                                                    context_name)
-          tmpl = template([template_source])
-          tmpl.registers[:file_system] = build_file_system(document, options)
-          tmpl.assigns[context_name] = schema_drop
+          tmpl = prepared_direct_template(document, template_source, options)
+          tmpl.assigns[context_name] = update_repo(options, schema).to_liquid
           tmpl.assigns["diagrams"] = options["diagrams"] != "false"
 
           tmpl.render.split("\n", -1)
@@ -130,6 +127,14 @@ module Metanorma
             :error,
           )
           raise e
+        end
+
+        def prepared_direct_template(document, template_source, options)
+          file_system = build_file_system(document, options)
+          tmpl = LiquidTemplateCache.fetch_or_store(
+            template_source, owner: self.class.name
+          ) { template([template_source]) }
+          LiquidTemplateCache.prepare_for_render(tmpl, file_system: file_system)
         end
 
         def direct_template_source(document, template_path, context_name)

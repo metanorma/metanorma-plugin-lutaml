@@ -12,8 +12,10 @@ module Metanorma
         parse_content_as :raw
 
         def process(parent, reader, attrs)
-          lines = reader.lines
-          tmpl = ::Liquid::Template.parse(lines.join("\n"))
+          source = reader.lines.join("\n")
+          tmpl = LiquidTemplateCache.fetch_or_store(
+            source, owner: self.class.name
+          ) { ::Liquid::Template.parse(source) }
           render(tmpl, parent, attrs, attrs[2])
         end
       end

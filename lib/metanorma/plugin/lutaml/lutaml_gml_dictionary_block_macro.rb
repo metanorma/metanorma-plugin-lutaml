@@ -32,7 +32,9 @@ module Metanorma
             document, template_path
           )
 
-          ::Liquid::Template.parse(File.read(rel_tmpl_path))
+          LiquidTemplateCache.fetch_or_store_file(
+            rel_tmpl_path, owner: self.class.name
+          ) { ::Liquid::Template.parse(File.read(rel_tmpl_path)) }
         end
       end
     end
