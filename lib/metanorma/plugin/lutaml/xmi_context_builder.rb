@@ -21,7 +21,7 @@ module Metanorma
           if options.packages.nil?
             contexts[context_name]["render_nested_packages"] = true
             contexts[context_name]["packages"] = root_package.packages
-            add_model_anchor_context(contexts[context_name], root_context)
+            add_model_anchor_context(contexts[context_name], root_package)
 
             return contexts
           end
@@ -35,7 +35,7 @@ module Metanorma
               "render_nested_packages" => !!options.render_nested_packages,
             },
           )
-          add_model_anchor_context(contexts[context_name], root_context)
+          add_model_anchor_context(contexts[context_name], root_package)
 
           contexts
         end
@@ -69,36 +69,52 @@ module Metanorma
           end
         end
 
+        # The packages the entity/figure dictionaries are built from:
+        # the configured model-root package (package_root_level) and its
+        # subtree, the same scope create_context_object renders. A .qea
+        # database holds the whole harmonized model beneath its Model
+        # root, so reading the document's own top level would drag every
+        # unrelated package's classes into the dictionaries; without a
+        # configured root level the document's top level is used, as
+        # before.
+        def dictionary_scope_packages(lutaml_document, options)
+          packages = if options&.package_root_level
+                       root = package_level(lutaml_document.to_liquid,
+                                            options.package_root_level)
+                       [root]
+                     else
+                       lutaml_document.packages
+                     end
+          packages.flat_map do |package|
+            [package, *package.children_packages]
+          end
+        end
+
         def fill_in_entities_refs_attributes(document, # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength
-          lutaml_document, _options)
-          all_children_packages = lutaml_document.packages
-            .map(&:children_packages).flatten
+          lutaml_document, options)
+          all_packages = dictionary_scope_packages(lutaml_document, options)
           package_flat_packages = lambda do |pks|
             pks.to_h do |package|
               [package.name, package.xmi_id]
             end
           end
-          children_pks = package_flat_packages.call(all_children_packages)
-          ref_dictionary = package_flat_packages.call(lutaml_document.packages)
-            .merge(children_pks)
+          ref_dictionary = package_flat_packages.call(all_packages)
           %w[class enum data_type].each do |type|
             package_flat = lambda do |pks|
               pks.each_with_object({}) do |package, res|
                 entities = package_entities(package, type)
-                entities.map do |entity|
+                entities.each do |entity|
                   res["#{type}:#{package.name}:#{entity.name}"] = entity.xmi_id
                 end
               end
             end
-            children_pks_diags = package_flat.call(all_children_packages)
-            ref_dictionary = ref_dictionary
-              .merge(package_flat.call(lutaml_document.packages)
-                                      .merge(children_pks_diags))
+            ref_dictionary = ref_dictionary.merge(package_flat.call(all_packages))
           end
           document.attributes["lutaml_entity_id"] = ref_dictionary
         end
 
-        def fill_in_diagrams_attributes(document, lutaml_document) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+        def fill_in_diagrams_attributes(document, lutaml_document, # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+                                        options = nil)
           package_flat_diagrams = lambda do |pks|
             pks.each_with_object({}) do |package, res|
               package.diagrams.map do |diag|
@@ -106,13 +122,10 @@ module Metanorma
               end
             end
           end
-          children_pks_diags = package_flat_diagrams.call(
-            lutaml_document.packages.map(&:children_packages).flatten,
-          )
 
-          document.attributes["lutaml_figure_id"] = package_flat_diagrams
-            .call(lutaml_document.packages)
-            .merge(children_pks_diags)
+          document.attributes["lutaml_figure_id"] = package_flat_diagrams.call(
+            dictionary_scope_packages(lutaml_document, options),
+          )
         end
 
         def add_model_anchor_context(context, root_package)
