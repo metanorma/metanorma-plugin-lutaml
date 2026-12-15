@@ -27,8 +27,13 @@ module Metanorma
 
           parsed = ::Ea::Qea::LazyDrops.parsed_graph(full_path,
                                                      guidance: guidance)
+          # The XMI-parser drop options this macro renders under omit
+          # with_assoc: association end attributes stay out of the
+          # class/data-type attribute tables and render from the
+          # associations tables alone.
+          options = guided_drop_options(parsed, guidance).merge(with_assoc: false)
           ::Ea::Xmi::LiquidDrops::RootDrop.new(
-            parsed.uml_document, guidance, guided_drop_options(parsed, guidance)
+            parsed.uml_document, guidance, options
           )
         end
 
