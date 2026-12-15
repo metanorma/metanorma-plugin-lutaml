@@ -168,7 +168,7 @@ module Metanorma
             config_yaml_path,
           )
 
-          fill_in_diagrams_attributes(document, lutaml_document)
+          fill_in_diagrams_attributes(document, lutaml_document, yaml_config)
           model_representation(
             lutaml_document, document,
             collect_additional_context(document, input_lines, input_lines.next),
