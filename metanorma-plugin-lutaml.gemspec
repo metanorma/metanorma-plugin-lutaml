@@ -33,7 +33,7 @@ Gem::Specification.new do |spec|
   # 2.5.17 is the first release with the Expressir::Cache facade that
   # Utils.load_express_repositories reads, invalidates and stores through.
   spec.add_dependency "expressir", "~> 2.5.17"
-  spec.add_dependency "metanorma", "~> 3.0.1"
+  spec.add_dependency "metanorma", "~> 3.5.54"
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "lutaml-graphviz"
   spec.add_dependency "lutaml-jsonschema", "~> 0.1", ">= 0.1.29"
