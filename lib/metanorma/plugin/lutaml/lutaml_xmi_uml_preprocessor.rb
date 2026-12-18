@@ -12,7 +12,7 @@ module Metanorma
       class LutamlXmiUmlPreprocessor < ::Asciidoctor::Extensions::Preprocessor
         include LutamlEaXmiBase
 
-        MACRO_REGEXP = /\[lutaml_xmi_uml,([^,]+),?(.+)?\]/
+        MACRO_REGEXP = /\A\[lutaml_xmi_uml,([^,]+),?(.+)?\]/
 
         private
 
