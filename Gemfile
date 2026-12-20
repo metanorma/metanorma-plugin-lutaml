@@ -27,5 +27,4 @@ gem "webmock"
 
 gem "leptris", ">= 1.9.386"
 
-gem "metanorma-document", github: "metanorma/metanorma-document", branch: "main"
 gem "svg_conform", "~> 0.2.6"
