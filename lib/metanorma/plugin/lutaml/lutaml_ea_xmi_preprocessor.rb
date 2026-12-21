@@ -17,7 +17,7 @@ module Metanorma
         include LutamlEaXmiBase
 
         MACRO_REGEXP =
-          /\[lutaml_ea_xmi,([^,]+),?(.+)?\]/
+          /\A\[lutaml_ea_xmi,([^,]+),?(.+)?\]/
 
         private
 
