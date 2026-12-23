@@ -2,7 +2,7 @@ require "spec_helper"
 
 RSpec.describe Metanorma::Plugin::Lutaml::LutamlXsdPreprocessor do
   before do
-    described_class::CACHE.clear
+    described_class.cache.clear
   end
 
   describe "#process" do

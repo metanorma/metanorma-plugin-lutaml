@@ -7,7 +7,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiPartialLoadRegistry do
   let(:large_xmi) { fixtures_path("plateau_all_packages_export.xmi") }
   let(:small_xmi) { fixtures_path("parentless_union.xmi") }
 
-  # The partial-load registry is process-global state the preprocessor
+  # The partial-load registry is per-Ractor state the preprocessor
   # prepares per document; the examples assert the state left behind by
   # their own conversion.
   after { described_class.reset! }

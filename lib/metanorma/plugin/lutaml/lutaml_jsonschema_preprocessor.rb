@@ -18,7 +18,15 @@ module Metanorma
       #   Block:   [lutaml_jsonschema, path, context, options] .... ----
       #            renders the inline Liquid template with the schema
       class LutamlJsonschemaPreprocessor < BasePreprocessor
-        CACHE = CacheStore.new
+        # The parsed-schema store is per Ractor: a parsed schema set is
+        # unshareable, so a worker keeps its own.
+        class << self
+          def cache
+            RactorStore.fetch(:lutaml_plugin_jsonschema_cache) do
+              CacheStore.new
+            end
+          end
+        end
 
         JSONSCHEMA_PREPROCESSOR_REGEX = %r{
           ^                            # Start of line
@@ -129,7 +137,7 @@ module Metanorma
             raise StandardError, index_missing_message(file_path)
           end
 
-          CACHE.fetch_or_store([full_path, File.mtime(full_path)]) do
+          self.class.cache.fetch_or_store([full_path, File.mtime(full_path)]) do
             ::Lutaml::Jsonschema::SchemaSet.load_from_files(full_path)
           end
         end

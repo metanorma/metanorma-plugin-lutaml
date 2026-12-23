@@ -28,8 +28,6 @@ module Metanorma
           end
         end
 
-        MOXML_CONTEXT = Moxml.new(:leptris)
-
         XSD_NAMESPACE = XmlDataBindingGuard::XSD
         # Prefix-independent xpaths: schemas declare the XSD namespace
         # under any prefix (xs:, xsd:), and moxml's xpath resolves
@@ -46,7 +44,21 @@ module Metanorma
         XSI_NAMESPACE = XmlDataValueCheck::XSI_NAMESPACE
         TYPE_REFERENCES = XmlDataBindingGuard::TYPE_REFERENCES
         RENAMED_TYPE_PREFIX = "XmlDataType"
-        COMPILER_MUTEX = Mutex.new
+
+        private
+
+        # The moxml context and the compiler lock are per Ractor: a
+        # Moxml::Context and a Mutex are unshareable, and the classes a
+        # compile defines belong to the Ractor compiling them.
+        def moxml_context
+          RactorStore.fetch(:lutaml_plugin_moxml_context) do
+            Moxml.new(:leptris)
+          end
+        end
+
+        def compiler_mutex
+          RactorStore.fetch(:lutaml_plugin_compiler_mutex) { Mutex.new }
+        end
 
         def load(definition_path, instances_path, location: nil)
           definition_path = File.expand_path(definition_path)
@@ -56,8 +68,6 @@ module Metanorma
           raise Error, "XML data #{instances_path} with XSD " \
                        "#{definition_path}: #{e.message}"
         end
-
-        private
 
         def load_files(definition_path, instances_path, location)
           schema = read_schema(definition_path, location: location)
@@ -76,7 +86,7 @@ module Metanorma
             source, base = compile_source(schema, instance, declaration,
                                           documents)
             base = renamed || base || location || File.dirname(definition_path)
-            COMPILER_MUTEX.synchronize do
+            compiler_mutex.synchronize do
               with_group_classes(documents) do
                 bind(source, instance, declaration, base)
               end
@@ -179,7 +189,7 @@ module Metanorma
         end
 
         def parse_xml(path)
-          MOXML_CONTEXT.parse(File.read(path, encoding: "UTF-8"))
+          moxml_context.parse(File.read(path, encoding: "UTF-8"))
         end
 
         # This lookup binds the expanded element name, independently of the
@@ -482,7 +492,7 @@ module Metanorma
           namespace = root.namespace
           reject_unmappable_tree(instance, namespace)
 
-          rebuilt = MOXML_CONTEXT.create_document
+          rebuilt = moxml_context.create_document
           rebuilt.root = rebuild_element(rebuilt, root, namespace)
           declare_namespaces(rebuilt.root, instance)
           rebuilt.to_xml

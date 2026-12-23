@@ -6,7 +6,9 @@ require "expressir"
 module Metanorma
   module Plugin
     module Lutaml
-      # Process-wide, content-keyed store of parsed Expressir repositories.
+      # Per-Ractor, content-keyed store of parsed Expressir repositories.
+      # A parsed repository is unshareable, so every Ractor that compiles
+      # documents keeps its own store.
       #
       # A Metanorma collection compiles many documents against the same
       # schema set, and every document compile used to re-parse the whole
@@ -81,7 +83,9 @@ module Metanorma
           private
 
           def store
-            @store ||= CacheStore.new(max_size: MAX_SIZE)
+            RactorStore.fetch(:lutaml_plugin_express_repository_store) do
+              CacheStore.new(max_size: MAX_SIZE)
+            end
           end
         end
       end

@@ -2,7 +2,7 @@ require "spec_helper"
 
 RSpec.describe Metanorma::Plugin::Lutaml::LutamlJsonschemaPreprocessor do
   before do
-    described_class::CACHE.clear
+    described_class.cache.clear
   end
 
   let(:schema_path) { fixtures_path("jsonschema/person.schema.json") }

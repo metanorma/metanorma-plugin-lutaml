@@ -9,12 +9,17 @@ module Metanorma
   module Plugin
     module Lutaml
       module LutamlGmlDictionaryBase
+        private
+
         # A document-scale compile resolves the same dictionary files many
         # times (the plateau corpus cites codelists up to 34 times each);
         # re-reading and re-parsing per macro was pure duplicate work.
-        GML_DICTIONARY_CACHE = CacheStore.new(max_size: 512)
-
-        private
+        # The store is per Ractor: a parsed dictionary is unshareable.
+        def gml_dictionary_cache
+          RactorStore.fetch(:lutaml_plugin_gml_dictionary_cache) do
+            CacheStore.new(max_size: 512)
+          end
+        end
 
         def render(tmpl, parent, attrs, orig_gml_path)
           GcBudget.gc_when_bloated!
@@ -31,7 +36,7 @@ module Metanorma
             parent.document, orig_gml_path
           )
 
-          GML_DICTIONARY_CACHE.fetch_or_store(gml_path) do
+          gml_dictionary_cache.fetch_or_store(gml_path) do
             ::Ogc::Gml::Dictionary.from_xml(xml_content(gml_path))
           end
         end

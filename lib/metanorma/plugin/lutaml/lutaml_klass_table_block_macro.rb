@@ -12,7 +12,7 @@ module Metanorma
           Gem::Specification.find_by_name("metanorma-plugin-lutaml").gem_dir,
           "lib", "metanorma", "plugin", "lutaml", "liquid_templates",
           "_klass_table.liquid"
-        )
+        ).freeze
 
         CONTEXT_NAME = "klass"
 
