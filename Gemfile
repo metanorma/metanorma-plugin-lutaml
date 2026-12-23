@@ -27,4 +27,9 @@ gem "webmock"
 
 gem "leptris", ">= 1.9.386"
 
+# The host-adapter-pin spec sets Lutaml::Model::Config.xml_adapter_type = :ox
+# (a non-default host pin the derivation must survive); the adapter gem must
+# be in the test bundle (metanorma 3.6.0 no longer brings it in transitively).
+gem "ox"
+
 gem "svg_conform", "~> 0.2.6"
