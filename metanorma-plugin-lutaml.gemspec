@@ -27,8 +27,6 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "asciidoctor"
   spec.add_dependency "ceradoc", "~> 3.0.1"
-  spec.add_dependency "ceradoc-adoc", "~> 2.0.38"
-  spec.add_dependency "ceradoc-html", "~> 1.1.24"
   spec.add_dependency "ea", "~> 0.6.190"
   # 2.5.17 is the first release with the Expressir::Cache facade that
   # Utils.load_express_repositories reads, invalidates and stores through.
