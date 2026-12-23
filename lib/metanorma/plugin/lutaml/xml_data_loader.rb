@@ -125,8 +125,17 @@ module Metanorma
           ::Lutaml::Model::Utils.snake_case(name).to_sym
         end
 
+        # The context the compiler registers the generated group classes
+        # in: lutaml's generated register_class_with_id keys off
+        # Config.default_register, which a host (e.g. uniword's load-time
+        # pin to :uniword) may have moved away from :default.
+        def group_context
+          ::Lutaml::Model::GlobalContext
+            .context(::Lutaml::Model::Config.default_register)
+        end
+
         def group_registry
-          ::Lutaml::Model::GlobalContext.default_context.registry
+          group_context.registry
         end
 
         # Removes only what this load created: a constant that is still the
@@ -142,7 +151,7 @@ module Metanorma
             Object.send(:remove_const, name)
           end
           ::Lutaml::Model::GlobalContext.resolver
-            .clear_cache(::Lutaml::Model::GlobalContext.default_context.id)
+            .clear_cache(group_context.id)
         end
 
         def created_group?(group, name, previous)
