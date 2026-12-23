@@ -45,6 +45,15 @@ module Metanorma
         TYPE_REFERENCES = XmlDataBindingGuard::TYPE_REFERENCES
         RENAMED_TYPE_PREFIX = "XmlDataType"
 
+        def load(definition_path, instances_path, location: nil)
+          definition_path = File.expand_path(definition_path)
+          instances_path = File.expand_path(instances_path)
+          load_files(definition_path, instances_path, location)
+        rescue StandardError, ScriptError => e
+          raise Error, "XML data #{instances_path} with XSD " \
+                       "#{definition_path}: #{e.message}"
+        end
+
         private
 
         # The moxml context and the compiler lock are per Ractor: a
@@ -58,15 +67,6 @@ module Metanorma
 
         def compiler_mutex
           RactorStore.fetch(:lutaml_plugin_compiler_mutex) { Mutex.new }
-        end
-
-        def load(definition_path, instances_path, location: nil)
-          definition_path = File.expand_path(definition_path)
-          instances_path = File.expand_path(instances_path)
-          load_files(definition_path, instances_path, location)
-        rescue StandardError, ScriptError => e
-          raise Error, "XML data #{instances_path} with XSD " \
-                       "#{definition_path}: #{e.message}"
         end
 
         def load_files(definition_path, instances_path, location)
