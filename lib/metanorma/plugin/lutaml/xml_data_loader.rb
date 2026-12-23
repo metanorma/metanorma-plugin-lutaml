@@ -114,7 +114,7 @@ module Metanorma
         end
 
         def registry_entries(names)
-          types = group_registry.types
+          types = register_registry.types
           names.to_h do |name|
             key = registry_key(name)
             [key, types.key?(key) ? types[key] : nil]
@@ -128,34 +128,43 @@ module Metanorma
         # The context the compiler registers the generated group classes
         # in: lutaml's generated register_class_with_id keys off
         # Config.default_register, which a host (e.g. uniword's load-time
-        # pin to :uniword) may have moved away from :default.
-        def group_context
+        # pin to :uniword) may have moved away from :default. The group
+        # bookkeeping reads the register context; collision detection
+        # (built_in_symbols) keeps reading the default context.
+        def register_context
           ::Lutaml::Model::GlobalContext
             .context(::Lutaml::Model::Config.default_register)
         end
 
-        def group_registry
-          group_context.registry
+        def register_registry
+          register_context.registry
         end
 
-        # Removes only what this load created: a constant that is still the
-        # class its registry entry names, and restores the entry the caller
-        # had registered under that name.
+        def group_registry
+          ::Lutaml::Model::GlobalContext.default_context.registry
+        end
+
+        # Restores the registry entry this load changed and removes the
+        # class it created: the entry is restored whenever it differs from
+        # the caller's previous one; the constant is removed only when it
+        # is still the class the entry named (a class another thread put
+        # under the same name stays).
         def forget_group_classes(names, registered)
-          types = group_registry.types
+          types = register_registry.types
           names.each do |name|
             key = registry_key(name)
-            next unless created_group?(types[key], name, registered[key])
+            group = types[key]
+            next if group.equal?(registered[key])
 
             restore_entry(types, key, registered[key])
-            Object.send(:remove_const, name)
+            Object.send(:remove_const, name) if owned_constant?(group, name)
           end
           ::Lutaml::Model::GlobalContext.resolver
-            .clear_cache(group_context.id)
+            .clear_cache(register_context.id)
         end
 
-        def created_group?(group, name, previous)
-          group.is_a?(Class) && !group.equal?(previous) &&
+        def owned_constant?(group, name)
+          group.is_a?(Class) &&
             Object.const_defined?(name, false) &&
             Object.const_get(name, false).equal?(group)
         end
