@@ -522,7 +522,6 @@
 <title id="_">initialUnit</title>
 <dl id="_"><dt><strong>Used By</strong></dt>
 <dd id="_"><p id="_">Float64ConversionFromType, SpecialConversionFromType, WSDLConversionFromType</p>
-<figure id="_"><pre id="_"/></figure>
 </dd>
 </dl>
 </clause>
@@ -531,7 +530,6 @@
 <title id="_">sourceName</title>
 <dl id="_"><dt><strong>Used By</strong></dt>
 <dd id="_"><p id="_">DefinitionType, HistoryType, RemarkType</p>
-<figure id="_"><pre id="_"/></figure>
 </dd>
 </dl>
 </clause>
@@ -540,7 +538,6 @@
 <title id="_">sourceURL</title>
 <dl id="_"><dt><strong>Used By</strong></dt>
 <dd id="_"><p id="_">EnumeratedRootUnitType, ExternalRootUnitType, DefinitionType, HistoryType, RemarkType</p>
-<figure id="_"><pre id="_"/></figure>
 </dd>
 </dl>
 </clause>
@@ -549,7 +546,6 @@
 <title id="_">powerRational</title>
 <dl id="_"><dt><strong>Used By</strong></dt>
 <dd id="_"><p id="_">EnumeratedRootUnitType, ExternalRootUnitType, LengthType, MassType, TimeType, ElectricCurrentType, ThermodynamicTemperatureType, AmountOfSubstanceType, LuminousIntensityType, PlaneAngleType, ItemType</p>
-<figure id="_"><pre id="_"/></figure>
 </dd>
 </dl>
 </clause>
@@ -558,7 +554,6 @@
 <title id="_">prefix</title>
 <dl id="_"><dt><strong>Used By</strong></dt>
 <dd id="_"><p id="_">EnumeratedRootUnitType, ExternalRootUnitType</p>
-<figure id="_"><pre id="_"/></figure>
 </dd>
 </dl>
 </clause>
@@ -567,7 +562,6 @@
 <title id="_">dimensionURL</title>
 <dl id="_"><dt><strong>Used By</strong></dt>
 <dd id="_"><p id="_">UnitType, QuantityType</p>
-<figure id="_"><pre id="_"/></figure>
 </dd>
 </dl>
 </clause>
