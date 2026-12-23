@@ -5,8 +5,10 @@ require "digest"
 module Metanorma
   module Plugin
     module Lutaml
-      # Process-wide cache of compiled Liquid templates and partials
-      # (ELF 5007 PERF-1, metanorma/metanorma-plugin-lutaml#489).
+      # Per-Ractor cache of compiled Liquid templates and partials
+      # (ELF 5007 PERF-1, metanorma/metanorma-plugin-lutaml#489). A
+      # compiled template is unshareable, so every Ractor that compiles
+      # documents keeps its own; the documents one worker compiles share it.
       #
       # A corpus build renders the same template family for every member
       # document; each compile used to re-parse the block source and,
@@ -22,7 +24,7 @@ module Metanorma
       #    #prepare_for_render clears Liquid's persisted assigns and
       #    instance_assigns and binds the render's file_system + partial
       #    cache before each render.
-      # 2. Process-wide compiled partials (PartialStore, supplied as
+      # 2. Per-Ractor compiled partials (PartialStore, supplied as
       #    registers[:cached_partials]) keyed by the partial's resolved
       #    canonical path + mtime + size + error_mode. Two documents in
       #    different directories that resolve a shared partial to the
@@ -152,11 +154,15 @@ module Metanorma
           private
 
           def template_store
-            @template_store ||= CacheStore.new(max_size: MAX_TEMPLATES)
+            RactorStore.fetch(:lutaml_plugin_template_store) do
+              CacheStore.new(max_size: MAX_TEMPLATES)
+            end
           end
 
           def partial_store
-            @partial_store ||= CacheStore.new(max_size: MAX_PARTIALS)
+            RactorStore.fetch(:lutaml_plugin_partial_store) do
+              CacheStore.new(max_size: MAX_PARTIALS)
+            end
           end
         end
       end

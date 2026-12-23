@@ -36,6 +36,11 @@ module Metanorma
         MIN_SOURCE_BYTES = 2 * 1024 * 1024
         WHOLE_LOAD_REGEXP = /\A:lutaml-ea-xmi-load:\s*whole\s*$/
 
+        # The registry, slices, docfile and warning list of the document
+        # being prepared are per Ractor: a module ivar is unreachable from
+        # a worker Ractor, and a Ractor compiles one document at a time.
+        STATE_KEY = :lutaml_plugin_xmi_partial_load_state
+
         class << self
           # Rewrites (xmi_path, name_path) to the partial-load form of
           # the macro's class: [path, bare name, slice token]. The
@@ -50,9 +55,11 @@ module Metanorma
           # the file as XML text, and SQLite bytes carry null bytes.
           def rewrite(xmi_path, name_path)
             return [xmi_path, name_path, nil] if qea_source?(xmi_path)
-            return [xmi_path, name_path, nil] unless @registry
 
-            entry = @registry[xmi_path]
+            registry = state[:registry]
+            return [xmi_path, name_path, nil] unless registry
+
+            entry = registry[xmi_path]
             return whole_load_fallback(xmi_path, name_path) unless entry
 
             group_key = entry[name_path] || entry[bare_name(name_path)]
@@ -67,32 +74,28 @@ module Metanorma
 
           # The prepared slice for a token from #rewrite.
           def slice_string(token)
-            @slices[token]
+            state[:slices][token]
           end
 
           # Byte size of a prepared slice; the parse cache uses it as the
           # cost proxy for budgeting the slice graphs.
           def slice_bytes(token)
-            @slices[token]&.bytesize
+            state[:slices][token]&.bytesize
           end
 
           def slice?(xmi_path)
-            return false unless @registry
+            registry = state[:registry]
+            return false unless registry
 
-            entry = @registry[xmi_path]
+            entry = registry[xmi_path]
             !entry.nil? && entry.any?
           end
 
           def reset!
-            @registry = nil
-            @slices = nil
+            RactorStore.reset!(STATE_KEY)
             # the previous document's slice graphs hold nothing the next
             # document reads; retire them before new slices are prepared
-            if defined?(XmiCache::XMI_PARSE_CACHE)
-              XmiCache::XMI_PARSE_CACHE.clear_slices
-            end
-            @docfile = nil
-            @whole_load_warned = []
+            XmiCache.xmi_parse_cache.clear_slices
           end
 
           def prepare(document, lines) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
@@ -117,9 +120,10 @@ module Metanorma
             end
 
             reset!
-            @docfile = document.attributes["docfile"]
-            @registry = {}
-            @slices = {}
+            registry = {}
+            state[:docfile] = document.attributes["docfile"]
+            state[:registry] = registry
+            slices = state[:slices]
             groups.each do |path, entries|
               next if qea_source?(path)
               next unless File.size(path) >= MIN_SOURCE_BYTES
@@ -138,16 +142,22 @@ module Metanorma
               # so nothing is written to disk
               ::Ea::Xmi::Slicer.slices(path, slice_groups).each do |group_key, xml|
                 token = [path, group_key]
-                @slices[token] = xml
+                slices[token] = xml
                 macro_keys[group_key]&.each do |k|
-                  (@registry[path] ||= {})[k] = group_key
+                  (registry[path] ||= {})[k] = group_key
                 end
               end
             end
-            @registry = nil if @registry.empty?
+            state[:registry] = nil if registry.empty?
           end
 
           private
+
+          def state
+            RactorStore.fetch(STATE_KEY) do
+              { registry: nil, slices: {}, docfile: nil, whole_load_warned: [] }
+            end
+          end
 
           def enabled?(document, lines)
             return false if
@@ -170,9 +180,9 @@ module Metanorma
             return unless whole_load_risk?(xmi_path)
 
             warned = [xmi_path, name_path]
-            return if @whole_load_warned.include?(warned)
+            return if state[:whole_load_warned].include?(warned)
 
-            @whole_load_warned << warned
+            state[:whole_load_warned] << warned
             ::Asciidoctor::LoggerManager.logger.warn(
               "[metanorma-plugin-lutaml] lutaml-ea-xmi-load is partial " \
               "by default, but no slice was prepared for class " \
@@ -190,7 +200,8 @@ module Metanorma
           end
 
           def document_label
-            @docfile ? "document #{@docfile}" : "the document"
+            docfile = state[:docfile]
+            docfile ? "document #{docfile}" : "the document"
           end
 
           def megabytes(xmi_path)

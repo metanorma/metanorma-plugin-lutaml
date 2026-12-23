@@ -163,9 +163,9 @@ module Metanorma
           "METANORMA_LUTAML_STAGED_FIGURES_MANIFEST"
 
         module StagedCopies
-          @entries = []
-          @mutex = Mutex.new
-          @hooked = false
+          # The entries, their lock and the at_exit hook flag are per
+          # Ractor: a module ivar is unreachable from a worker Ractor.
+          STATE_KEY = :lutaml_plugin_staged_copies
 
           class << self
             def stage(file, destination)
@@ -175,10 +175,7 @@ module Metanorma
               manifest = deferred_manifest
               return record(manifest, destination, created) if manifest
 
-              @mutex.synchronize do
-                @entries << [Process.pid, destination, created]
-                hook
-              end
+              remember(destination, created)
             end
 
             def remove
@@ -194,6 +191,21 @@ module Metanorma
             end
 
             private
+
+            def state
+              RactorStore.fetch(STATE_KEY) do
+                { entries: [], mutex: Mutex.new, hooked: false }
+              end
+            end
+
+            # Records a staged copy of this process and arms the at_exit
+            # removal once.
+            def remember(destination, created)
+              state[:mutex].synchronize do
+                state[:entries] << [Process.pid, destination, created]
+                hook
+              end
+            end
 
             def remove_entries(entries)
               entries.each { |_, file, _| FileUtils.rm_f(file) }
@@ -227,18 +239,19 @@ module Metanorma
             end
 
             def claim_own_entries
-              @mutex.synchronize do
-                own, @entries = @entries.partition do |entry|
+              state[:mutex].synchronize do
+                own, rest = state[:entries].partition do |entry|
                   entry.first == Process.pid
                 end
+                state[:entries] = rest
                 own
               end
             end
 
             def hook
-              return if @hooked
+              return if state[:hooked]
 
-              @hooked = true
+              state[:hooked] = true
               at_exit { remove }
             end
 

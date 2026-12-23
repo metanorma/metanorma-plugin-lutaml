@@ -10,8 +10,15 @@ module Metanorma
         # full file, or its package slice under the default partial
         # XMI load) reuses the one parsed graph; the LRU bound keeps the
         # retained graphs to a few live at once, which the section-ordered
-        # macros of a document turn into near-perfect reuse.
-        XMI_PARSE_CACHE = XmiParseCache.new(max_size: 4)
+        # macros of a document turn into near-perfect reuse. Per Ractor:
+        # a parsed graph is unshareable, so a worker keeps its own store.
+        class << self
+          def xmi_parse_cache
+            RactorStore.fetch(:lutaml_plugin_xmi_parse_cache) do
+              XmiParseCache.new(max_size: 4)
+            end
+          end
+        end
 
         def lutaml_document_from_file_or_cache(document, file_path, yaml_config,
 yaml_config_path = nil)
@@ -20,7 +27,7 @@ yaml_config_path = nil)
           guidance = get_guidance(document, yaml_config.guidance)
           paths = (document.attributes["lutaml_xmi_paths"] ||= [])
           paths << full_path unless paths.include?(full_path)
-          XMI_PARSE_CACHE.fetch_drop(full_path, guidance: guidance)
+          XmiCache.xmi_parse_cache.fetch_drop(full_path, guidance: guidance)
         end
 
         def load_ea_extensions(yaml_config, yaml_config_path)
@@ -134,7 +141,7 @@ yaml_config_path = nil)
           name, _document = nil, guidance = nil, quiet: false)
           GcBudget.gc_when_bloated!
           xmi_path, name, slice = XmiPartialLoadRegistry.rewrite(xmi_path, name)
-          parsed = XMI_PARSE_CACHE.fetch(xmi_path, slice: slice)
+          parsed = XmiCache.xmi_parse_cache.fetch(xmi_path, slice: slice)
           klass = resolve_packaged_klass(parsed, name)
           if klass.nil?
             warn("Class not found for name: #{name}") unless quiet
@@ -150,7 +157,7 @@ yaml_config_path = nil)
           guidance = nil, quiet: false)
           GcBudget.gc_when_bloated!
           xmi_path, name, slice = XmiPartialLoadRegistry.rewrite(xmi_path, name)
-          parsed = XMI_PARSE_CACHE.fetch(xmi_path, slice: slice)
+          parsed = XmiCache.xmi_parse_cache.fetch(xmi_path, slice: slice)
           datatype = resolve_packaged_datatype(parsed, name)
           if datatype.nil?
             warn("Datatype not found for name: #{name}") unless quiet
@@ -165,7 +172,7 @@ yaml_config_path = nil)
         def serialize_enum_drop_by_name(xmi_path, name, _document = nil)
           GcBudget.gc_when_bloated!
           xmi_path, name, slice = XmiPartialLoadRegistry.rewrite(xmi_path, name)
-          parsed = XMI_PARSE_CACHE.fetch(xmi_path, slice: slice)
+          parsed = XmiCache.xmi_parse_cache.fetch(xmi_path, slice: slice)
           raw_enum = find_packaged_enum(parsed.parser.xmi_index, name)
           if raw_enum.nil?
             warn "Enumeration not found for name: #{name}"

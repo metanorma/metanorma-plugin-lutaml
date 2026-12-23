@@ -3,17 +3,19 @@
 module Metanorma
   module Plugin
     module Lutaml
+      # The plugin's long-lived caches, each per Ractor; clear_all drops
+      # those of the calling Ractor.
       module CacheRegistry
         def self.xmi_cache
-          XmiCache::XMI_PARSE_CACHE
+          XmiCache.xmi_parse_cache
         end
 
         def self.xsd_cache
-          LutamlXsdPreprocessor::CACHE
+          LutamlXsdPreprocessor.cache
         end
 
         def self.jsonschema_cache
-          LutamlJsonschemaPreprocessor::CACHE
+          LutamlJsonschemaPreprocessor.cache
         end
 
         def self.clear_all

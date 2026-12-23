@@ -19,7 +19,6 @@ module Metanorma
       # direct syntax renders the default `xsd_schema` template when no
       # template is given.
       class LutamlXsdPreprocessor < BasePreprocessor
-        CACHE = CacheStore.new
         DEFAULT_TEMPLATES_DIR = File.expand_path(
           "liquid_templates/xsd", __dir__
         ).freeze
@@ -50,6 +49,14 @@ module Metanorma
           \s*$                         # End of line
         }x
 
+        # The parsed-XSD store is per Ractor: a parsed schema set is
+        # unshareable, so a worker keeps its own.
+        class << self
+          def cache
+            RactorStore.fetch(:lutaml_plugin_xsd_cache) { CacheStore.new }
+          end
+        end
+
         def initialize(_config = {})
           super
         end
@@ -65,7 +72,7 @@ module Metanorma
           location = xsd_location(full_path, options)
           cache_key = [full_path, location]
 
-          CACHE.fetch_or_store(cache_key) do
+          self.class.cache.fetch_or_store(cache_key) do
             parse_xsd_file(full_path, location)
           end
         end

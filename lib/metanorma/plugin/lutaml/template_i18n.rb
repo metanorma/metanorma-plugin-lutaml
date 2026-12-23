@@ -8,7 +8,7 @@ module Metanorma
       # Resolves localized template labels with English defaults, bundled
       # locale overlays (e.g. zh), and optional user override YAML files.
       class TemplateI18n
-        LOCALES_DIR = File.expand_path("locales", __dir__)
+        LOCALES_DIR = File.expand_path("locales", __dir__).freeze
         DEFAULT_LANGUAGE = "en"
 
         class << self
@@ -53,8 +53,8 @@ module Metanorma
           end
 
           def load_bundled(language)
-            @bundled_cache ||= {}
-            @bundled_cache[language] ||= begin
+            cache = RactorStore.fetch(:lutaml_plugin_i18n_bundled_cache) { {} }
+            cache[language] ||= begin
               path = bundled_path(language)
               path ? load_yaml_hash(path).freeze : {}.freeze
             end

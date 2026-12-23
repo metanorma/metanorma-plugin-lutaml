@@ -76,6 +76,7 @@ module Metanorma
       autoload :LiquidTemplateCache,
                "metanorma/plugin/lutaml/liquid_template_cache"
       autoload :ParseError, "metanorma/plugin/lutaml/parse_error"
+      autoload :RactorStore, "metanorma/plugin/lutaml/ractor_store"
       autoload :XmiParseCache, "metanorma/plugin/lutaml/xmi_parse_cache"
       autoload :SliceGraphCache,
                "metanorma/plugin/lutaml/slice_graph_cache"

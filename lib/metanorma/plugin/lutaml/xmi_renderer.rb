@@ -11,7 +11,7 @@ module Metanorma
         LIQUID_INCLUDE_PATH = File.join(
           Gem.loaded_specs["metanorma-plugin-lutaml"].full_gem_path,
           "lib", "metanorma", "plugin", "lutaml", "liquid_templates"
-        )
+        ).freeze
         DEFAULT_RENDER_INCLUDE = "packages"
         RENDER_STYLES_INCLUDES = {
           "default" => "packages",
