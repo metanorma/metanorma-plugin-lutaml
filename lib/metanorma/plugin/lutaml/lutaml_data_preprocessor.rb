@@ -348,6 +348,7 @@ module Metanorma
         def demodulize(name)
           name.to_s.split("::").last
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

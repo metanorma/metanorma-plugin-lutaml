@@ -24,6 +24,7 @@ module Metanorma
         def parse_result_document(full_path, guidance)
           EaSourceDocument.liquid_drops(full_path, guidance)
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

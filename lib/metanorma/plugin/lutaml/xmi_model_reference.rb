@@ -85,6 +85,7 @@ module Metanorma
 
           parent.sub_specialchars(name)
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

@@ -102,6 +102,7 @@ module Metanorma
             loop_sub_packages(sub_package, name, found_diagrams, package_name)
           end
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

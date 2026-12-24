@@ -162,6 +162,7 @@ module Metanorma
         def xsd_location(full_path, options)
           options["location"] || File.dirname(full_path)
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

@@ -1,14 +1,18 @@
 require "expressir"
 require "expressir/express/parser"
 require "expressir/express/cache"
+require "liquid"
 
 module Metanorma
   module Plugin
     module Lutaml
       # Helpers for lutaml macros
       module Utils
-        # Prepended to Liquid::Context to preserve the original exception
-        # that Liquid 5.x wraps as InternalError (discarding the cause).
+        # Prepended to Liquid::Context at load time to preserve the
+        # original exception that Liquid 5.x wraps as InternalError
+        # (discarding the cause). Prepending is a global class mutation:
+        # done once, where the main Ractor loads the plugin, it never
+        # runs on a worker's render path.
         module LiquidErrorCapturer
           module WithOriginal; end
 
@@ -26,6 +30,10 @@ module Metanorma
               exception_renderer.call(ie).to_s
             end
           end
+        end
+
+        unless ::Liquid::Context <= LiquidErrorCapturer
+          ::Liquid::Context.prepend(LiquidErrorCapturer)
         end
 
         LUTAML_EXP_IDX_TAG = %r{
@@ -56,10 +64,6 @@ module Metanorma
           contexts:, document:,
           template_string: nil, include_path: nil, template_path: nil
         )
-          unless ::Liquid::Context <= LiquidErrorCapturer
-            ::Liquid::Context.prepend(LiquidErrorCapturer)
-          end
-
           # Allow includes for the template
           include_paths = [
             Utils.relative_file_path(document, ""),
@@ -113,17 +117,12 @@ module Metanorma
           contexts.is_a?(Hash) ? base.merge(contexts) : contexts
         end
 
+        # The Liquid environment every render parses with. It is built
+        # and sealed once in the main Ractor (see LiquidEnvironment):
+        # Liquid::Environment.new cannot run in a worker, and the old
+        # memoized module instance variable was unreadable there.
         def create_liquid_environment
-          @create_liquid_environment ||=
-            ::Liquid::Environment.new.tap do |liquid_env|
-              liquid_env.register_tag(
-                "keyiterator",
-                ::Metanorma::Plugin::Lutaml::Liquid::CustomBlocks::KeyIterator,
-              )
-              liquid_env.register_filter(
-                ::Metanorma::Plugin::Lutaml::Liquid::CustomFilters,
-              )
-            end
+          LiquidEnvironment.environment
         end
 
         def processed_lines(document, input_lines)
@@ -134,18 +133,22 @@ module Metanorma
           result
         end
 
-        @seen_liquid_errors = Set.new
+        # The render-error signatures already reported, per Ractor: a
+        # module instance variable is unreachable from a worker Ractor,
+        # and the documents one Ractor compiles are the ones whose
+        # repeats are deduplicated.
+        SEEN_LIQUID_ERRORS_KEY = :lutaml_plugin_seen_liquid_errors
 
         def notify_render_errors(_document, errors)
           return if errors.empty?
 
           grouped = errors.group_by { |e| error_signature(e) }
+          seen = RactorStore.fetch(SEEN_LIQUID_ERRORS_KEY) { Set.new }
           grouped.each do |sig, errs|
             total = errs.size
-            already_seen = @seen_liquid_errors.include?(sig)
-            @seen_liquid_errors << sig
-            next if already_seen
+            next if seen.include?(sig)
 
+            seen << sig
             err = errs.first
             backtrace = err.backtrace&.first(3)&.join("\n").to_s
             count_label = total > 1 ? " (#{total}x)" : ""

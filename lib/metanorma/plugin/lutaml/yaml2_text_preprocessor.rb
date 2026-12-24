@@ -33,6 +33,7 @@ module Metanorma
           super
           @config[:block_name] = "yaml2text"
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

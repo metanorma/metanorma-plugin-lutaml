@@ -37,6 +37,7 @@ module Metanorma
           super
           @config[:block_name] = "data2text"
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

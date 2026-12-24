@@ -247,6 +247,7 @@ module Metanorma
           XmiPartialLoadRegistry.prepare(document, input_lines)
           reader.class.new(document, input_lines)
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

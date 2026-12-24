@@ -35,6 +35,7 @@ module Metanorma
           super
           @config[:block_name] = "json2text"
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

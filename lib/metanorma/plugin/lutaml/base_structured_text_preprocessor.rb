@@ -179,6 +179,7 @@ module Metanorma
           notify_render_errors(document, errors)
           render_result.split("\n")
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

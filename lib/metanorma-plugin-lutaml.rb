@@ -75,8 +75,12 @@ module Metanorma
                "metanorma/plugin/lutaml/lutaml_xsd_preprocessor"
       autoload :LiquidTemplateCache,
                "metanorma/plugin/lutaml/liquid_template_cache"
+      autoload :LiquidEnvironment,
+               "metanorma/plugin/lutaml/liquid_environment"
       autoload :ParseError, "metanorma/plugin/lutaml/parse_error"
       autoload :RactorStore, "metanorma/plugin/lutaml/ractor_store"
+      autoload :SealedExtensionConfig,
+               "metanorma/plugin/lutaml/sealed_extension_config"
       autoload :XmiParseCache, "metanorma/plugin/lutaml/xmi_parse_cache"
       autoload :SliceGraphCache,
                "metanorma/plugin/lutaml/slice_graph_cache"
@@ -121,3 +125,10 @@ end
 # types closure fix until a released ea ships it; the shim retires on
 # its own once the released slicer carries the fix.
 require "metanorma/plugin/lutaml/ea_xmi_slicer_compat"
+
+# Eager: builds and seals the plugin's Liquid environment, the shared
+# read-only content every Ractor renders with. Liquid::Environment.new
+# only runs in the main Ractor (StrainerTemplate.inherited sets a class
+# instance variable, which Ruby forbids outside it), so the load cannot
+# be left to the first render - that may well be a worker's.
+require "metanorma/plugin/lutaml/liquid_environment"

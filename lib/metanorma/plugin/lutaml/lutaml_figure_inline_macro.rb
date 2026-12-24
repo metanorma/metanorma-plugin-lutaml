@@ -19,6 +19,7 @@ module Metanorma
 
           %(<xref target="figure-#{xmi_id}"></xref>)
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

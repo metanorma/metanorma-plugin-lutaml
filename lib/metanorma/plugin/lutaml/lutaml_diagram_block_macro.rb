@@ -13,6 +13,7 @@ module Metanorma
         def lutaml_file(document, file_path)
           File.new(Utils.relative_file_path(document, file_path))
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end
