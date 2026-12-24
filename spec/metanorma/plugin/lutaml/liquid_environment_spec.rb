@@ -31,26 +31,30 @@ RSpec.describe Metanorma::Plugin::Lutaml::LiquidEnvironment do
     expect(described_class.environment).to equal(environment)
   end
 
-  # A full Liquid parse in a worker needs Liquid's own globals sealed,
-  # which belongs to the core RactorSeal; the helper stands in for it.
-  it "renders a template a worker parses through it" do
-    rendered = RactorSpecHelper.with_shareable_liquid_default do
-      RactorSpecHelper.in_worker(environment) do |port, env|
-        RactorSpecHelper.report(port) do
-          template = Liquid::Template.parse(
-            "hello {{ person | upcase }}", environment: env
-          )
-          template.render({ "person" => "worker" })
+  describe "in a worker Ractor" do
+    next unless RactorSpecHelper.ractor_examples?
+
+    # A full Liquid parse in a worker needs Liquid's own globals sealed,
+    # which belongs to the core RactorSeal; the helper stands in for it.
+    it "renders a template a worker parses through it" do
+      rendered = RactorSpecHelper.with_shareable_liquid_default do
+        RactorSpecHelper.in_worker(environment) do |port, env|
+          RactorSpecHelper.report(port) do
+            template = Liquid::Template.parse(
+              "hello {{ person | upcase }}", environment: env
+            )
+            template.render({ "person" => "worker" })
+          end
         end
       end
+      expect(rendered).to eq("hello WORKER")
     end
-    expect(rendered).to eq("hello WORKER")
-  end
 
-  it "gives a worker the environment the main Ractor sealed" do
-    shared = RactorSpecHelper.in_worker(described_class) do |port, klass|
-      RactorSpecHelper.report(port) { klass.environment }
+    it "gives a worker the environment the main Ractor sealed" do
+      shared = RactorSpecHelper.in_worker(described_class) do |port, klass|
+        RactorSpecHelper.report(port) { klass.environment }
+      end
+      expect(shared).to equal(environment)
     end
-    expect(shared).to equal(environment)
   end
 end
