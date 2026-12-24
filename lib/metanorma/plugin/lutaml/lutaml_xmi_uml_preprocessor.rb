@@ -63,6 +63,7 @@ module Metanorma
           contexts[context_name] = uml_document.to_liquid
           contexts
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

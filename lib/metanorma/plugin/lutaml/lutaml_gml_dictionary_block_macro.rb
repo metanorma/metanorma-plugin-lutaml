@@ -36,6 +36,7 @@ module Metanorma
             rel_tmpl_path, owner: self.class.name
           ) { ::Liquid::Template.parse(File.read(rel_tmpl_path)) }
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

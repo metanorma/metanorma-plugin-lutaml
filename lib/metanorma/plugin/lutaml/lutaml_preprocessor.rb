@@ -86,6 +86,7 @@ module Metanorma
             end
           end
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

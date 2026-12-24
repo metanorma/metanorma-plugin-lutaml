@@ -226,6 +226,7 @@ module Metanorma
             .scan(/,\s*([^=]+?)=(\s*[^,]+)/)
             .to_h { |elem| elem.map(&:strip) }
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

@@ -24,6 +24,7 @@ module Metanorma
           temp_file.rewind
           temp_file
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

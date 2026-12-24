@@ -40,6 +40,7 @@ module Metanorma
         def get_default_template
           DEFAULT_TEMPLATE
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

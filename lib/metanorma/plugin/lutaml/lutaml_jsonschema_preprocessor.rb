@@ -141,6 +141,7 @@ module Metanorma
             ::Lutaml::Jsonschema::SchemaSet.load_from_files(full_path)
           end
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

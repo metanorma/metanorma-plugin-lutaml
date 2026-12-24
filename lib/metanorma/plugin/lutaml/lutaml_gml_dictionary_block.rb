@@ -18,6 +18,7 @@ module Metanorma
           ) { ::Liquid::Template.parse(source) }
           render(tmpl, parent, attrs, attrs[2])
         end
+        SealedExtensionConfig.seal!(self)
       end
     end
   end

@@ -3,16 +3,6 @@
 require "spec_helper"
 require "tmpdir"
 
-# Reports a worker Ractor's outcome to its port: [:ok, value] or
-# [:error, class, message].
-module RactorSpecHelper
-  def self.report(port)
-    port.send([:ok, yield])
-  rescue Exception => e # rubocop:disable Lint/RescueException
-    port.send([:error, e.class.name, e.message])
-  end
-end
-
 RSpec.describe Metanorma::Plugin::Lutaml::RactorStore do
   # Conformance examples for non-main Ractors (metanorma compiles
   # documents in Ractor workers): every plugin cache and registry must be
