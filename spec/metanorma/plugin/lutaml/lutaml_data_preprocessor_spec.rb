@@ -360,14 +360,14 @@ RSpec.describe Metanorma::Plugin::Lutaml::LutamlDataPreprocessor do
       # require time; the derivation runs scoped to moxml through
       # Config.with_adapter and the pin survives the macro.
       ::Lutaml::Model::Config.configure do |config|
-        config.xml_adapter_type = :ox
+        config.xml_adapter_type = :rexml
       end
 
       output = convert_to_xml(xsd_input)
       expect(output).to include("W1: Gear (3.5) [metal heavy ]")
 
       expect(::Lutaml::Model::Config.xml_adapter_type.to_s)
-        .to eq("ox")
+        .to eq("rexml")
     end
 
     it "binds an instance whose extension is spelled in upper case" do
