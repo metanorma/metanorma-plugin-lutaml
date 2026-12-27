@@ -252,6 +252,11 @@ module Metanorma
               return if state[:hooked]
 
               state[:hooked] = true
+              # at_exit belongs to the main Ractor: Ruby 4.1 raises
+              # Ractor::IsolationError from a worker, which removes its
+              # staged copies explicitly instead.
+              return unless Ractor.current == Ractor.main
+
               at_exit { remove }
             end
 
