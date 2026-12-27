@@ -118,8 +118,26 @@ module Metanorma
                              "in the main Ractor"
               end
 
-              load path
+              evaluate_in_worker(path)
             end
+          end
+
+          # `load` evaluates the file in the main Ractor on Ruby 4.1, so the
+          # registration lands in the main Ractor's registry and the worker
+          # never sees it. Evaluating the source on a module the worker
+          # itself creates keeps the file in the worker's context on every
+          # Ruby, and keeps the provider's own constants in a namespace the
+          # worker owns: Ruby 4.1 refuses constant writes to a module another
+          # Ractor created.
+          def evaluate_in_worker(path)
+            namespace = Module.new
+            namespace.class_eval(File.read(path), path) # rubocop:todo Security/Eval
+            namespaces << namespace
+            nil
+          end
+
+          def namespaces
+            RactorStore.fetch(:lutaml_plugin_data_provider_namespaces) { [] }
           end
 
           def allowed_queries(provider)
