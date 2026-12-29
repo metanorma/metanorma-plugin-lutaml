@@ -11,6 +11,7 @@ module Metanorma
       # so other Ceradoc uses stay untouched.
       module ModelHook
         HOOK_NAME = "metanorma-plugin-lutaml-model"
+        AFTER_HOOK_NAME = "metanorma-plugin-lutaml-model-after"
         CONTEXT_ATTRIBUTE = "lutaml_model_document"
 
         class << self
@@ -20,6 +21,9 @@ module Metanorma
 
             ::Ceradoc::Hooks.register(:before_parse, name: HOOK_NAME) do |text, format:, **|
               ModelHook.call(text, format)
+            end
+            ::Ceradoc::Hooks.register(:after_parse, name: AFTER_HOOK_NAME) do |model, format: nil, final: false, **|
+              final ? ModelHook.after_parse(model, format) : model
             end
             @registered = true
           end
@@ -32,6 +36,24 @@ module Metanorma
 
             document = document_for(context)
             source_preprocessor.new(document).process(text)
+          end
+
+          # Expand the generated document's inline +lutaml_table::+ macros
+          # once the whole document (includes resolved) is a CoreModel. The
+          # +final+ flag the source front end passes distinguishes this
+          # whole-document pass from Ceradoc's per-include after-parse hook.
+          def after_parse(model, format)
+            return model unless asciidoc_format?(format)
+            return model unless defined?(::Ceradoc::CoreModel::Base)
+
+            context = source_context
+            return model unless context
+
+            document = context.attributes[CONTEXT_ATTRIBUTE]
+            return model unless document
+
+            require_relative "model/entity_reference"
+            Model::EntityReference.new(document).expand(model)
           end
 
           private

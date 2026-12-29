@@ -2,6 +2,9 @@
 
 require "liquid"
 
+require_relative "model/document"
+require_relative "xmi_model_inventory"
+
 require "metanorma/plugin/lutaml/gc_budget"
 
 module Metanorma
@@ -52,12 +55,15 @@ module Metanorma
         # the model front end keeps the inventory on the document attributes
         # without an Asciidoctor extension.
         def register_document_model_anchors(document, additional_context)
-          XmiModelReference.register(
-            document, additional_context["model_anchors"] || {}
-          )
-          XmiModelReference.register_anchorable(
-            document, additional_context["model_anchorable"] || []
-          )
+          anchors = additional_context["model_anchors"] || {}
+          anchorable = additional_context["model_anchorable"] || []
+          if document.is_a?(Model::Document)
+            XmiModelInventory.register(document, anchors)
+            XmiModelInventory.register_anchorable(document, anchorable)
+            return
+          end
+          XmiModelReference.register(document, anchors)
+          XmiModelReference.register_anchorable(document, anchorable)
         end
 
         def template_path(document, tmpl_path)
