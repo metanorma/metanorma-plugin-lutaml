@@ -43,13 +43,21 @@ module Metanorma
           Utils.notify_render_errors(document, errors)
           additional_context = contexts.fetch("context")
             .fetch("additional_context", {})
+          register_document_model_anchors(document, additional_context)
+          render_result.split("\n")
+        end
+
+        # Record the model reference inventory for the document. The
+        # Asciidoctor front end installs its inline reference macro here;
+        # the model front end keeps the inventory on the document attributes
+        # without an Asciidoctor extension.
+        def register_document_model_anchors(document, additional_context)
           XmiModelReference.register(
             document, additional_context["model_anchors"] || {}
           )
           XmiModelReference.register_anchorable(
             document, additional_context["model_anchorable"] || []
           )
-          render_result.split("\n")
         end
 
         def template_path(document, tmpl_path)

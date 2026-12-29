@@ -13,3 +13,5 @@ module Metanorma
     end
   end
 end
+
+require_relative "lutaml/model_hook"

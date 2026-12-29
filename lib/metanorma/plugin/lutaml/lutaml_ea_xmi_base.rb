@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require "asciidoctor"
-require "asciidoctor/reader"
-
 module Metanorma
   module Plugin
     module Lutaml

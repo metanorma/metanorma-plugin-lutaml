@@ -132,3 +132,5 @@ require "metanorma/plugin/lutaml/ea_xmi_slicer_compat"
 # instance variable, which Ruby forbids outside it), so the load cannot
 # be left to the first render - that may well be a worker's.
 require "metanorma/plugin/lutaml/liquid_environment"
+
+require_relative "metanorma/plugin/lutaml/model_hook"
