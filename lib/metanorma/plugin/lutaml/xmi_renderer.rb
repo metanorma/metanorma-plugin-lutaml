@@ -86,13 +86,24 @@ module Metanorma
           LIQUID
         end
 
-        def render_table(context, context_name, parent, attrs) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+        def render_table(context, context_name, parent, attrs)
+          rendered_table = render_table_content(
+            parent.document, context, context_name, attrs
+          )
+          block = create_open_block(parent, "", attrs)
+          parse_content(block, rendered_table, attrs)
+        end
+
+        # Render the table body text for a klass/enum table macro. Shared by
+        # the Asciidoctor macros and the model front end's block-macro
+        # expansion, which hands the rendered AsciiDoc to Ceradoc.
+        def render_table_content(document, context, context_name, attrs)
           table_tmpl = LiquidTemplateCache.prepare_for_render(
-            get_template(parent.document, attrs),
+            get_template(document, attrs),
           )
           table_tmpl.assigns[context_name] = context
           table_tmpl.assigns["labels"] = TemplateI18n.labels_for(
-            document: parent.document,
+            document: document,
             language: attrs["language"],
             i18n_file: attrs["i18n_file"],
           )
@@ -100,11 +111,11 @@ module Metanorma
           if attrs["external_data"]
             data_array = attrs["external_data"].split(";")
             data_array.each do |data_item|
-              context_name, external_data_path = data_item.split(":")
+              external_name, external_data_path = data_item.split(":")
               external_data = content_from_file(
-                parent.document, external_data_path.strip
+                document, external_data_path.strip
               )
-              table_tmpl.assigns[context_name.strip] = external_data
+              table_tmpl.assigns[external_name.strip] = external_data
             end
           end
 
@@ -112,8 +123,7 @@ module Metanorma
           # The asciidoctor ingestion of a rendered table transiently
           # dwarfs its input; collect the liquid phase's garbage first.
           GcBudget.gc_when_bloated!
-          block = create_open_block(parent, "", attrs)
-          parse_content(block, rendered_table, attrs)
+          rendered_table
         end
 
         def get_template(document, attrs)

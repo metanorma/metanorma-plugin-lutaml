@@ -183,7 +183,7 @@ module Metanorma
             return if state[:whole_load_warned].include?(warned)
 
             state[:whole_load_warned] << warned
-            ::Asciidoctor::LoggerManager.logger.warn(
+            message =
               "[metanorma-plugin-lutaml] lutaml-ea-xmi-load is partial " \
               "by default, but no slice was prepared for class " \
               "\"#{bare_name(name_path)}\" (#{name_path}) in " \
@@ -191,8 +191,12 @@ module Metanorma
               "#{megabytes(xmi_path)} MB source, the memory-death path " \
               "on plateau-scale corpora. Check the macro's name and " \
               "package options, or set :lutaml-ea-xmi-load: whole to " \
-              "acknowledge the whole load.",
-            )
+              "acknowledge the whole load."
+            if defined?(::Asciidoctor::LoggerManager)
+              ::Asciidoctor::LoggerManager.logger.warn(message)
+            else
+              Kernel.warn(message)
+            end
           end
 
           def whole_load_risk?(xmi_path)
