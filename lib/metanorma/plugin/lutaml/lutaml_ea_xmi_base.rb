@@ -98,13 +98,21 @@ module Metanorma
         end
 
         def get_xmi_path(parent, target, attrs)
-          return get_path_from_index(parent, attrs["index"]) if attrs["index"]
-
-          Utils.relative_file_path(parent.document, target)
+          get_xmi_path_for(parent.document, target, attrs)
         end
 
-        def get_path_from_index(parent, index_name) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-          lutaml_xmi_index = parent.document
+        def get_xmi_path_for(document, target, attrs)
+          return get_path_from_index_for(document, attrs["index"]) if attrs["index"]
+
+          Utils.relative_file_path(document, target)
+        end
+
+        def get_path_from_index(parent, index_name)
+          get_path_from_index_for(parent.document, index_name)
+        end
+
+        def get_path_from_index_for(document, index_name) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+          lutaml_xmi_index = document
             .attributes["lutaml_xmi_index"][index_name]
 
           if lutaml_xmi_index.nil? || lutaml_xmi_index[:path].nil?

@@ -52,6 +52,10 @@ module Metanorma
             document = context.attributes[CONTEXT_ATTRIBUTE]
             return model unless document
 
+            ensure_plugin_loaded!
+            require_relative "model/block_macro"
+            Model::BlockMacro.prepare(document, model)
+            Model::BlockMacro.new(document).expand(model)
             require_relative "model/entity_reference"
             Model::EntityReference.new(document).expand(model)
           end
