@@ -215,10 +215,10 @@ def metanorma_convert(input, attributes = {})
 end
 
 def metanorma_process(input, attributes = {})
-  Metanorma::Input::Asciidoc
-    .new
-    .process(expand_model_frontend(input, attributes), "test.adoc",
-             :standoc)
+  Metanorma::Input::Document.new.process(
+    expand_model_frontend(input, attributes), "test.adoc", :standoc,
+    type: :standoc
+  )
 end
 
 def fixtures_path(path)
