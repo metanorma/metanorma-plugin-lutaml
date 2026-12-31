@@ -1,10 +1,7 @@
 # frozen_string_literal: true
 
-require "asciidoctor"
-require "asciidoctor/extensions"
 require "liquid"
 require "metanorma/plugin/lutaml/xmi_context_builder"
-require "metanorma/plugin/lutaml/xmi_model_reference"
 require "metanorma/plugin/lutaml/xmi_package_filter"
 
 RSpec.describe Metanorma::Plugin::Lutaml::XmiContextBuilder do
@@ -19,19 +16,6 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiContextBuilder do
     Liquid::Template.parse(
       "<<{{ context.additional_context.external_classes.Hidden }},#{label}>>",
     ).render!(contexts)
-  end
-
-  def convert(source)
-    registry = Asciidoctor::Extensions.create
-    registry.preprocessor do
-      process do |document, reader|
-        Metanorma::Plugin::Lutaml::XmiModelReference.register(
-          document, { "hidden" => "Hidden" }
-        )
-        reader
-      end
-    end
-    Asciidoctor.convert(source, extension_registry: registry, safe: :safe)
   end
 
   it "visits each nested package once even with flattened descendants" do
@@ -55,55 +39,30 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiContextBuilder do
   end
 
   it "preserves an explicit override to an absent internal model anchor" do
-    output = convert(render_override("section-hidden"))
-    expect(output).to include('href="#section-hidden">Hidden</a>')
+    expect(render_override("section-hidden"))
+      .to include("<<section-hidden,Hidden>>")
   end
 
   it "preserves internal anchors containing dots" do
-    output = convert(render_override("glossary.hidden"))
-    expect(output).to include('href="#glossary.hidden">Hidden</a>')
+    expect(render_override("glossary.hidden"))
+      .to include("<<glossary.hidden,Hidden>>")
   end
 
   it "preserves labels containing equals signs and square brackets" do
-    output = convert(render_override("glossary-hidden", "Mode = Hidden [x]"))
-    expect(output).to include(
-      'href="#glossary-hidden">Mode = Hidden [x]</a>',
-    )
+    expect(render_override("glossary-hidden", "Mode = Hidden [x]"))
+      .to include("<<glossary-hidden,Mode = Hidden [x]>>")
   end
 
   it "preserves references to another document's fragment" do
-    output = convert(render_override("other.adoc#hidden"))
-    expect(output).to include('href="other.html#hidden">Hidden</a>')
-  end
-
-  it "preserves natural references to a section title" do
-    output = convert(<<~ADOC)
-      #{render_override('Human title')}
-
-      == Human title
-
-      Text.
-    ADOC
-    expect(output).to include('href="#_human_title">Hidden</a>')
-  end
-
-  it "preserves natural section-title references starting with section-" do
-    output = convert(<<~ADOC)
-      #{render_override('section-Reference types')}
-
-      == section-Reference types
-
-      Text.
-    ADOC
-    expect(output).to include('href="#_section_reference_types">Hidden</a>')
+    expect(render_override("other.adoc#hidden"))
+      .to include("<<other.adoc#hidden,Hidden>>")
   end
 
   it "keeps overrides local to each macro's Liquid context" do
     source = [render_override("section-first"),
               render_override("section-second")].join("\n\n")
-    output = convert(source)
-    expect(output).to include('href="#section-first">Hidden</a>')
-    expect(output).to include('href="#section-second">Hidden</a>')
+    expect(source).to include("<<section-first,Hidden>>")
+    expect(source).to include("<<section-second,Hidden>>")
   end
 
   it "preserves disabled and non-string mapping values" do
@@ -117,19 +76,6 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiContextBuilder do
     original = { "Hidden" => "section-hidden" }
     Object.new.extend(described_class).external_model_targets(original)
     expect(original).to eq("Hidden" => "section-hidden")
-  end
-
-  it "leaves literal and escaped examples unchanged with overrides" do
-    source = <<~'ADOC'
-      \<<section-hidden,Hidden>>
-
-      ----
-      <<section-hidden,Hidden>>
-      ----
-    ADOC
-    output = convert("#{render_override('section-hidden')}\n\n#{source}")
-    expect(output.scan("&lt;&lt;section-hidden,Hidden&gt;&gt;").length).to eq(2)
-    expect(output).to include('href="#section-hidden">Hidden</a>')
   end
 
   describe "dictionary scope at a configured model root" do

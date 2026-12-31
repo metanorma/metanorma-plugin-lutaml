@@ -4,18 +4,16 @@ module Metanorma
   module Plugin
     module Lutaml
       module Model
-        # The document context the plugin macros read from inside the
-        # Ceradoc model front end: the subset of the Asciidoctor document
-        # API the plugin's rendering code relies on (document attributes,
-        # the path resolver, and the catalog).
+        # The document context the plugin's rendering code reads from inside
+        # the Ceradoc model front end: document attributes, the path
+        # resolver, and the catalog.
         #
         # One instance is kept per source parse in the source context's
-        # attributes, so state the legacy preprocessors kept on the
-        # Asciidoctor document (the XMI index, language, parsed document
-        # caches) is shared across the document and its includes.
+        # attributes, so state the preprocessors keep on the document (the
+        # XMI index, language, parsed document caches) is shared across the
+        # document and its includes.
         class Document
-          # No Asciidoctor extension registry in the model front end: the
-          # plugin's post-parse reference macro is not installed here.
+          # No extension registry in the model front end.
           class NullExtensions
             def inline_macro(*_args)
               nil
@@ -29,12 +27,12 @@ module Metanorma
             @attributes = {}
             path = docfile || default_docfile
             @attributes["docfile"] = File.expand_path(path) if path
+            @attributes["docdir"] = @base_dir if @base_dir
           end
 
           # The path resolver surface the plugin's Utils.relative_file_path
           # calls: resolve +file+ against +base+, with a relative base
-          # taken against the document directory (as Asciidoctor's
-          # PathResolver does).
+          # taken against the document directory.
           def path_resolver
             self
           end

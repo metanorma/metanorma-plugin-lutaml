@@ -2,7 +2,7 @@ require "spec_helper"
 require "tmpdir"
 require "fileutils"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlDataPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::LutamlDataPreprocessor do
   def convert_to_xml(input)
     xml_string_content(metanorma_convert(input))
   end

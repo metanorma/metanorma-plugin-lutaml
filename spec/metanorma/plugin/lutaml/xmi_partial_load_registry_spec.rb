@@ -12,22 +12,16 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiPartialLoadRegistry do
   # their own conversion.
   after { described_class.reset! }
 
-  # Asciidoctor's logger is swapped for a buffered one around the
-  # conversion, so the whole-load fallback warnings are observable.
-  def convert_with_logger(input, extra_attributes: [])
-    original = Asciidoctor::LoggerManager.logger
+  # The whole-load fallback warnings go to stderr; a buffered $stderr
+  # around the conversion makes them observable.
+  def convert_with_logger(input, attributes = {})
     buffer = StringIO.new
-    Asciidoctor::LoggerManager.logger = Logger.new(buffer)
-    output = Asciidoctor.convert(
-      input,
-      backend: :standoc, header_footer: true, agree_to_terms: true,
-      to_file: false, safe: :safe,
-      attributes: ["nodoc", "stem", "xrefstyle=short",
-                   "docfile=test.adoc", "output_dir="] + extra_attributes
-    )
+    original = $stderr
+    $stderr = buffer
+    output = metanorma_convert(input, attributes)
     [output, buffer.string]
   ensure
-    Asciidoctor::LoggerManager.logger = original
+    $stderr = original
   end
 
   context "with no lutaml-ea-xmi-load attribute" do
@@ -100,7 +94,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiPartialLoadRegistry do
 
     it "opts out of the partial registry" do
       _output, log = convert_with_logger(
-        input, extra_attributes: ["lutaml-ea-xmi-load=whole"]
+        input, { "lutaml-ea-xmi-load" => "whole" }
       )
 
       expect(described_class.slice?(large_xmi)).to be(false)

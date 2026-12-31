@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlUmlDatamodelDescriptionPreprocessor do # rubocop:disable Layout/LineLength
+RSpec.describe Metanorma::Plugin::Lutaml::Model::UmlDatamodelDescription do # rubocop:disable Layout/LineLength
   describe "#process" do
     let(:example_file) { fixtures_path("large_test.xmi") }
     let(:config_file) do

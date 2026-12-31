@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::EaXmi do
   describe "#process" do
     let(:example_file1) { fixtures_path("large_test.xmi") }
     let(:example_file2) { fixtures_path("test.xmi") }

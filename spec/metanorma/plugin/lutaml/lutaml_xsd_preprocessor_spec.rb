@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlXsdPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::LutamlXsdPreprocessor do
   before do
     described_class.cache.clear
   end

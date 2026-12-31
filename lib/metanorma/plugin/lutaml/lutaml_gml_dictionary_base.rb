@@ -21,20 +21,6 @@ module Metanorma
           end
         end
 
-        def render(tmpl, parent, attrs, orig_gml_path)
-          GcBudget.gc_when_bloated!
-          dict = get_gml_dictionary(parent, orig_gml_path)
-          LiquidTemplateCache.prepare_for_render(tmpl)
-          tmpl.assigns[attrs["context"]] = GmlDictionaryDrop.new(dict)
-          rendered_tmpl = tmpl.render
-          block = create_open_block(parent, "", attrs)
-          parse_content(block, rendered_tmpl, attrs)
-        end
-
-        def get_gml_dictionary(parent, orig_gml_path)
-          get_gml_dictionary_for(parent.document, orig_gml_path)
-        end
-
         def get_gml_dictionary_for(document, orig_gml_path)
           gml_path = Utils.relative_file_path(
             document, orig_gml_path
@@ -61,9 +47,9 @@ module Metanorma
           ) { ::Liquid::Template.parse(File.read(rel_tmpl_path)) }
         end
 
-        # Render the dictionary template body text. Shared by the
-        # Asciidoctor macros and the model front end's block-macro
-        # expansion, which hands the rendered AsciiDoc to Ceradoc.
+        # Render the dictionary template body text for the model front end's
+        # block-macro expansion, which hands the rendered AsciiDoc to
+        # Ceradoc.
         def render_gml_dictionary_text(tmpl, document, attrs, orig_gml_path)
           GcBudget.gc_when_bloated!
           dict = get_gml_dictionary_for(document, orig_gml_path)

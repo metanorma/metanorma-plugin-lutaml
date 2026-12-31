@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 require "liquid"
-require "asciidoctor"
-require "asciidoctor/reader"
 
 module Metanorma
   module Plugin
     module Lutaml
-      # Base preprocessor for LutaML format-specific preprocessors.
+      # Base class for the LutaML format-specific source preprocessors
+      # ({#render_text} expands their directive blocks in source text for
+      # the model front end).
       #
       # Subclasses must implement:
       #   - #lutaml_liquid?(line) — match the macro header line
@@ -19,14 +19,20 @@ module Metanorma
       #   - #update_repo(options, repo) — transform parsed repo before rendering
       #   - #template(lines) — parse Liquid template lines
       #   - #reorder_schemas(repo_liquid, options) — reorder/filter schemas
-      class BasePreprocessor < ::Asciidoctor::Extensions::Preprocessor
+      class BasePreprocessor
         include Utils
 
         FILE_SYSTEM_PATTERNS = ["%s.liquid", "_%s.liquid", "_%s.adoc"].freeze
 
-        def process(document, reader)
-          lines = Asciidoctor::PreprocessorNoIfdefsReader
-            .new(document, reader.lines).readlines
+        def initialize(config = {})
+          @config = {}.merge(config)
+        end
+
+        # Expands the directive blocks in +text+ for the model front end and
+        # returns the rewritten source text.
+        def render_text(document, text)
+          lines = text.to_s.lines(chomp: true)
+          apply_header_attributes(document, lines)
 
           # Attribute entries apply at parse, after preprocessing, so the
           # imagesdir the figure targets resolve against is read from the
@@ -45,10 +51,40 @@ module Metanorma
             express_indexes: express_indexes,
           ).flat_map { |l| l.include?("\n") ? l.split("\n", -1) : l }
 
-          Asciidoctor::PreprocessorNoIfdefsReader.new(document, result_content)
+          rendered = result_content.join("\n")
+          if text.to_s.end_with?("\n") && !rendered.empty? &&
+              !rendered.end_with?("\n")
+            rendered += "\n"
+          end
+          rendered
         end
 
         protected
+
+        # The document header attribute entries are consumed with the
+        # header; apply them to the document context so later stages (the
+        # XMI partial-load registry, the rendering code) read the
+        # document's attributes, as Asciidoctor's document does in the
+        # legacy path.
+        def apply_header_attributes(document, lines)
+          lines.each do |line|
+            break if line.empty?
+
+            match = /\A:(!?[A-Za-z0-9_][\w-]*!?):(?:[ \t]+(.*?))?\s*\z/
+              .match(line)
+            next unless match
+
+            name = match[1]
+            value = match[2].to_s.strip
+            if name.start_with?("!")
+              document.attributes.delete(name[1..])
+            elsif name.end_with?("!")
+              document.attributes.delete(name[0...-1])
+            else
+              document.attributes[name] = value
+            end
+          end
+        end
 
         def load_lutaml_file(_document, _file_path, _options)
           raise NotImplementedError,
@@ -226,7 +262,6 @@ module Metanorma
             .scan(/,\s*([^=]+?)=(\s*[^,]+)/)
             .to_h { |elem| elem.map(&:strip) }
         end
-        SealedExtensionConfig.seal!(self)
       end
     end
   end

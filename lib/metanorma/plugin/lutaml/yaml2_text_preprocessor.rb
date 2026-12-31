@@ -3,7 +3,8 @@
 module Metanorma
   module Plugin
     module Lutaml
-      class Yaml2TextPreprocessor < BaseStructuredTextPreprocessor
+      module Model
+        class Yaml2TextPreprocessor < BaseStructuredTextPreprocessor
         include Content
 
         # search document for block `yaml2text`
@@ -33,7 +34,7 @@ module Metanorma
           super
           @config[:block_name] = "yaml2text"
         end
-        SealedExtensionConfig.seal!(self)
+      end
       end
     end
   end

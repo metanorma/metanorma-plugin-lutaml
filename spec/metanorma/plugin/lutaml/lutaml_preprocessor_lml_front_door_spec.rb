@@ -11,7 +11,7 @@ require "metanorma/plugin/lutaml/lutaml_preprocessor"
 # exposes grammar-parses input.to_s, i.e. the File's PATH STRING
 # (metanorma-plugin-lutaml#361). The loader hands the preprocessor's
 # non-.exp indexes to the front door.
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::LutamlPreprocessor do
   subject(:preprocessor) do
     described_class.allocate
   end

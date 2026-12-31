@@ -40,12 +40,12 @@ RSpec.describe Metanorma::Plugin::Lutaml::TemplateI18n do
     end
 
     it "reads the document :language: attribute by default" do
-      doc = Asciidoctor::Document.new([], attributes: { "language" => "zh" })
+      doc = model_document("language" => "zh")
       expect(described_class.labels_for(document: doc)["name"]).to eq("名称")
     end
 
     it "prefers explicit language over the document :language: attribute" do
-      doc = Asciidoctor::Document.new([], attributes: { "language" => "zh" })
+      doc = model_document("language" => "zh")
       expect(described_class.labels_for(document: doc, language: "en")["name"])
         .to eq("Name")
     end

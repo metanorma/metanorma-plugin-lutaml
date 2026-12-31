@@ -33,9 +33,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::ExpressRepositoryCache do
   let(:index_path) { File.join(dir, "index.yaml") }
 
   let(:document) do
-    doc = Asciidoctor::Document.new
-    doc.attributes["docfile"] = File.join(dir, "document.adoc")
-    doc
+    model_document("docfile" => File.join(dir, "document.adoc"))
   end
 
   before do

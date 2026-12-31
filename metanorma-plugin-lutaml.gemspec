@@ -25,7 +25,6 @@ Gem::Specification.new do |spec|
 
   spec.required_ruby_version = Gem::Requirement.new(">= 3.3.0")
 
-  spec.add_dependency "asciidoctor"
   spec.add_dependency "ceradoc", "~> 3.0.1"
   spec.add_dependency "ea", "~> 0.6.190"
   # 2.5.17 is the first release with the Expressir::Cache facade that

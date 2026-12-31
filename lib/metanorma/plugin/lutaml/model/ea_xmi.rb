@@ -60,7 +60,7 @@ module Metanorma
           # are the plugin's own directive grammar (consumed before the
           # generated AsciiDoc is parsed), not document content.
           ATTRLIST_LINE = /\A\[(.+)\]\z/
-          FENCE_LINE = /\A(?:\.{4,}|-{4,}|={4,}|\*{4,}|_{4,})\z/
+          FENCE_LINE = /\A(?:\.{3,}|-{4,}|={4,}|\*{4,}|_{4,})\z/
 
           private
 

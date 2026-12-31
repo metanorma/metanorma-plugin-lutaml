@@ -6,28 +6,29 @@ module Metanorma
   module Plugin
     module Lutaml
       module Model
-        # Expands the plugin's inline `lutaml_table::[...]` macros in a parsed
-        # CoreModel into typed CrossReferenceElements pointing at the model
-        # sections the EA/XMI preprocessors generated. The entity ids come
-        # from the document context's `lutaml_entity_id` map, filled by
-        # XmiContextBuilder#fill_in_entities_refs_attributes while the
-        # preprocessors ran.
+        # Expands the plugin's inline `lutaml_table::[...]` and
+        # `lutaml_figure::[...]` macros in a parsed CoreModel into typed
+        # CrossReferenceElements pointing at the model sections and figures
+        # the EA/XMI preprocessors generated. The ids come from the document
+        # context's `lutaml_entity_id` and `lutaml_figure_id` maps, filled by
+        # XmiContextBuilder while the preprocessors ran.
         #
-        # A reference whose entity id is unknown is removed, matching the
-        # legacy inline macro processor, which returned nil for an unknown
-        # entity.
+        # A reference whose id is unknown is removed, matching the legacy
+        # inline macro processors, which returned nil for an unknown entity.
         class EntityReference
-          MACRO_PATTERN = /lutaml_table::\[([^\]]*)\]/
+          MACRO_PATTERN = /lutaml_(table|figure)::\[([^\]]*)\]/
           ATTRIBUTE_PATTERN = /
             ([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*
             (?:"([^"]*)"|'([^']*)'|“([^”]*)”|([^,\s\]]+))
           /x
           TABLE_OPTIONS = %w[class enum data_type].freeze
           ENTITY_ID_ATTRIBUTE = "lutaml_entity_id"
+          FIGURE_ID_ATTRIBUTE = "lutaml_figure_id"
 
           def initialize(document)
             @document = document
             @entity_ids = document.attributes[ENTITY_ID_ATTRIBUTE] || {}
+            @figure_ids = document.attributes[FIGURE_ID_ATTRIBUTE] || {}
           end
 
           def expand(model)
@@ -133,23 +134,26 @@ module Metanorma
 
           def expand_text(text_node)
             text = text_node.text.to_s
-            return text_node unless text.include?("lutaml_table::")
+            unless text.include?("lutaml_table::") ||
+                text.include?("lutaml_figure::")
+              return text_node
+            end
 
             matches = []
             text.scan(MACRO_PATTERN) do
               match = Regexp.last_match
-              matches << [match.begin(0), match.end(0), match[1]]
+              matches << [match.begin(0), match.end(0), match[1], match[2]]
             end
             return text_node if matches.empty?
 
             result = []
             cursor = 0
-            matches.each do |start_pos, end_pos, attr_text|
+            matches.each do |start_pos, end_pos, kind, attr_text|
               if start_pos > cursor
                 result << text_segment(text_node, text[cursor...start_pos])
               end
-              xmi_id = resolve_entity_id(attr_text)
-              result << cross_reference(xmi_id) if xmi_id
+              target = reference_target(kind, attr_text)
+              result << cross_reference(target) if target
               cursor = end_pos
             end
             result << text_segment(text_node, text[cursor..]) if
@@ -163,10 +167,21 @@ module Metanorma
             copy
           end
 
-          def cross_reference(xmi_id)
+          def cross_reference(target)
             ::Ceradoc::CoreModel::CrossReferenceElement.new(
-              target: "section-#{xmi_id}",
+              target: target,
             )
+          end
+
+          def reference_target(kind, attr_text)
+            case kind
+            when "table"
+              xmi_id = resolve_entity_id(attr_text)
+              "section-#{xmi_id}" if xmi_id
+            when "figure"
+              xmi_id = resolve_figure_id(attr_text)
+              "figure-#{xmi_id}" if xmi_id
+            end
           end
 
           def resolve_entity_id(attr_text)
@@ -175,6 +190,12 @@ module Metanorma
             entity_key = [keyword, attrs["package"], attrs[keyword]]
               .compact.join(":")
             @entity_ids[entity_key]
+          end
+
+          def resolve_figure_id(attr_text)
+            attrs = parse_macro_attributes(attr_text)
+            diagram_key = [attrs["package"], attrs["name"]].compact.join(":")
+            @figure_ids[diagram_key]
           end
 
           def parse_macro_attributes(attr_text)

@@ -1,7 +1,7 @@
 require "spec_helper"
 require_relative "../../../../lib/metanorma/plugin/lutaml/yaml2_text_preprocessor"
 
-RSpec.describe Metanorma::Plugin::Lutaml::Yaml2TextPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::Yaml2TextPreprocessor do
   it_behaves_like "structured data 2 text preprocessor" do
     let(:extension) { "yaml" }
 

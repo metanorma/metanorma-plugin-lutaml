@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlXmiUmlPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::XmiUml do
   describe "#process" do
     subject(:output) { metanorma_process(input) }
 

@@ -50,20 +50,13 @@ module Metanorma
           render_result.split("\n")
         end
 
-        # Record the model reference inventory for the document. The
-        # Asciidoctor front end installs its inline reference macro here;
-        # the model front end keeps the inventory on the document attributes
-        # without an Asciidoctor extension.
+        # Record the model reference inventory for the document on the
+        # document attributes, without an Asciidoctor extension.
         def register_document_model_anchors(document, additional_context)
           anchors = additional_context["model_anchors"] || {}
           anchorable = additional_context["model_anchorable"] || []
-          if document.is_a?(Model::Document)
-            XmiModelInventory.register(document, anchors)
-            XmiModelInventory.register_anchorable(document, anchorable)
-            return
-          end
-          XmiModelReference.register(document, anchors)
-          XmiModelReference.register_anchorable(document, anchorable)
+          XmiModelInventory.register(document, anchors)
+          XmiModelInventory.register_anchorable(document, anchorable)
         end
 
         def template_path(document, tmpl_path)
@@ -86,17 +79,9 @@ module Metanorma
           LIQUID
         end
 
-        def render_table(context, context_name, parent, attrs)
-          rendered_table = render_table_content(
-            parent.document, context, context_name, attrs
-          )
-          block = create_open_block(parent, "", attrs)
-          parse_content(block, rendered_table, attrs)
-        end
-
         # Render the table body text for a klass/enum table macro. Shared by
-        # the Asciidoctor macros and the model front end's block-macro
-        # expansion, which hands the rendered AsciiDoc to Ceradoc.
+        # the model front end's block-macro expansion, which hands the
+        # rendered AsciiDoc to Ceradoc.
         def render_table_content(document, context, context_name, attrs)
           table_tmpl = LiquidTemplateCache.prepare_for_render(
             get_template(document, attrs),

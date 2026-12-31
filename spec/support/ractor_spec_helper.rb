@@ -17,15 +17,13 @@ module RactorSpecHelper
     port.send([:error, e.class.name, e.message])
   end
 
-  # The document the plugin's render path reads: its attributes and its
-  # path resolver. asciidoctor 2.0.26 cannot build a real
-  # Asciidoctor::Document outside the main Ractor (its converter factory
-  # keeps a class variable and its extension groups unshareable blocks),
-  # and Utils.render_liquid_string reads nothing else from it.
+  # The document the plugin's render path reads: the model front end's
+  # document context (attributes and path resolver), constructible in a
+  # worker Ractor.
   def self.document(docfile)
-    Struct
-      .new(:attributes, :path_resolver)
-      .new({ "docfile" => docfile }, ::Asciidoctor::PathResolver.new)
+    Metanorma::Plugin::Lutaml::Model::Document.new(
+      base_dir: File.dirname(docfile), docfile: docfile,
+    )
   end
 
   # The render-error signatures this Ractor has already reported.

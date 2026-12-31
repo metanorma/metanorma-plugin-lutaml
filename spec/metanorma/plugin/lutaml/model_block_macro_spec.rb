@@ -11,11 +11,6 @@ RSpec.describe Metanorma::Plugin::Lutaml::Model::BlockMacro do
     Metanorma::Plugin::Lutaml::Model::Document.new(base_dir: Dir.pwd)
   end
 
-  before do
-    skip "requires the Metanorma model front end" unless
-      defined?(Metanorma::Document::Builder)
-  end
-
   it "expands a GML dictionary block macro into the rendered table" do
     core = Ceradoc::AsciiDoc.parse_to_core(<<~ADOC)
       = Doc
@@ -43,5 +38,17 @@ RSpec.describe Metanorma::Plugin::Lutaml::Model::BlockMacro do
 
     tables = core.children.grep(Ceradoc::CoreModel::Table)
     expect(tables.size).to eq(1)
+  end
+
+  it "expands block macro lines in source text" do
+    text = <<~ADOC
+      = Doc
+
+      lutaml_klass_table::spec/fixtures/lutaml/parentless_union.xmi[name="NilReason"]
+    ADOC
+    expanded = described_class.expand_text(document, text)
+
+    expect(expanded).to include("|===")
+    expect(expanded).not_to include("lutaml_klass_table::")
   end
 end

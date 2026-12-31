@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlEnumTableBlockMacro do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::BlockMacro do
   describe "#process" do
     subject(:output) { metanorma_convert(input) }
 

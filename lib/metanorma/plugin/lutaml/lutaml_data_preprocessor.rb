@@ -44,7 +44,8 @@ module Metanorma
       #   {{ ft.name }}
       #   {% endfor %}
       #   ----
-      class LutamlDataPreprocessor < BasePreprocessor
+      module Model
+        class LutamlDataPreprocessor < BasePreprocessor
         DATA_FILE_EXTENSIONS = %w[.lml .yaml .yml .json .xml].freeze
         DEFAULT_CONTEXT_NAME = "lutaml_data"
         PROVIDER_SOURCE = /\Aprovider:(?<name>[^.]+)\.(?<query>.+)\z/
@@ -348,7 +349,7 @@ module Metanorma
         def demodulize(name)
           name.to_s.split("::").last
         end
-        SealedExtensionConfig.seal!(self)
+      end
       end
     end
   end
