@@ -15,8 +15,18 @@ module Metanorma
         #
         # A reference whose id is unknown is removed, matching the legacy
         # inline macro processors, which returned nil for an unknown entity.
+        #
+        # The XMI templates also link model entities with native
+        # `<<section-<id>,<label>>>` xrefs. Links to ids the XMI never
+        # declares (attribute types and association ends present solely as
+        # idrefs) degrade to plain text; XMI-declared entities keep their
+        # link even when the current template does not render their section,
+        # and take their model name as label when the template left it empty.
         class EntityReference
           MACRO_PATTERN = /lutaml_(table|figure)::\[([^\]]*)\]/
+          MODEL_XREF_PATTERN = /(?<!\\)<<section-([^,\s>]+)(?:,([^>]*))?>>/
+          SOURCE_ANCHOR_PATTERN = /\[\[([^\]\s]+)\]\]/
+          LITERAL_FENCE = /\A(?:-{4,}|\.{4,}|\+{4,}|\/{4,})\z/
           ATTRIBUTE_PATTERN = /
             ([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*
             (?:"([^"]*)"|'([^']*)'|“([^”]*)”|([^,\s\]]+))
@@ -24,28 +34,173 @@ module Metanorma
           TABLE_OPTIONS = %w[class enum data_type].freeze
           ENTITY_ID_ATTRIBUTE = "lutaml_entity_id"
           FIGURE_ID_ATTRIBUTE = "lutaml_figure_id"
+          INVENTORY_ATTRIBUTE = "lutaml_model_anchors"
+          ANCHORABLE_ATTRIBUTE = "lutaml_model_anchorable"
 
           def initialize(document)
             @document = document
             @entity_ids = document.attributes[ENTITY_ID_ATTRIBUTE] || {}
             @figure_ids = document.attributes[FIGURE_ID_ATTRIBUTE] || {}
+            @inventory = document.attributes[INVENTORY_ATTRIBUTE] || {}
+            @anchorable = Array(document.attributes[ANCHORABLE_ATTRIBUTE])
           end
 
           def expand(model)
+            unless @inventory.empty? && @anchorable.empty?
+              @anchor_ids = collect_anchor_ids(model)
+            end
             transform_node(model)
             model
           end
 
+          # Source-level counterpart of the model reference pass, for hosts
+          # that expand the plugin's rendered AsciiDoc before parsing: the
+          # never-declared model links become plain text and declared links
+          # take their model name label. Escaped references and the content
+          # of literal blocks are left untouched, as the parser keeps them.
+          def expand_source(text)
+            return text if @inventory.empty? && @anchorable.empty?
+
+            anchored = text.scan(SOURCE_ANCHOR_PATTERN).flatten
+            literal_fence = nil
+            text.each_line.map do |line|
+              stripped = line.strip
+              if literal_fence
+                literal_fence = nil if stripped == literal_fence
+                next line
+              end
+              if LITERAL_FENCE.match?(stripped)
+                literal_fence = stripped
+                next line
+              end
+              expand_source_line(line, anchored)
+            end.join
+          end
+
           private
+
+          def expand_source_line(line, anchored)
+            line.gsub(MODEL_XREF_PATTERN) do
+              id = Regexp.last_match(1)
+              label = Regexp.last_match(2)
+              reference_markup(id, label, anchored)
+            end
+          end
 
           def transform_node(node)
             return node unless node.is_a?(::Ceradoc::CoreModel::Base)
             if node.is_a?(::Ceradoc::CoreModel::TextContent)
               return expand_text(node)
             end
+            if node.is_a?(::Ceradoc::CoreModel::CrossReferenceElement)
+              return resolve_model_reference(node)
+            end
 
             transform_children(node)
             node
+          end
+
+          # The explicit anchors the CoreModel defines for its sections.
+          def collect_anchor_ids(model)
+            ids = []
+            each_core_node(model) do |node|
+              id = node.id
+              ids << id if id.is_a?(String) && !id.empty?
+            end
+            ids
+          end
+
+          def each_core_node(node, &block)
+            return unless node.is_a?(::Ceradoc::CoreModel::Base)
+
+            block.call(node)
+            if node.is_a?(::Ceradoc::CoreModel::StructuralElement) ||
+               node.is_a?(::Ceradoc::CoreModel::ChildrenContent) ||
+               node.is_a?(::Ceradoc::CoreModel::Term)
+              Array(node.children).each { |child| each_core_node(child, &block) }
+            end
+            if node.is_a?(::Ceradoc::CoreModel::InlineElement)
+              Array(node.nested_elements).each do |child|
+                each_core_node(child, &block)
+              end
+            end
+            each_special_core_node(node, &block)
+          end
+
+          def each_special_core_node(node, &block)
+            case node
+            when ::Ceradoc::CoreModel::ListBlock
+              Array(node.items).each { |item| each_core_node(item, &block) }
+            when ::Ceradoc::CoreModel::DefinitionList
+              Array(node.items).each do |item|
+                each_core_definition_item(item, &block)
+              end
+            when ::Ceradoc::CoreModel::Table
+              Array(node.rows).each do |row|
+                Array(row.cells).each { |cell| each_core_node(cell, &block) }
+              end
+            end
+          end
+
+          def each_core_definition_item(item, &block)
+            Array(item.attached_children).each { |child| each_core_node(child, &block) }
+            each_core_node(item.nested, &block) if item.nested
+            Array(item.term_children).each { |child| each_core_node(child, &block) }
+            each_core_node(item.definition_children, &block) if
+              item.definition_children.is_a?(::Ceradoc::CoreModel::Base)
+            Array(item.definition_children).each do |child|
+              each_core_node(child, &block) if child.is_a?(::Ceradoc::CoreModel::Base)
+            end
+          end
+
+          def resolve_model_reference(node)
+            return node if @inventory.empty? && @anchorable.empty?
+
+            target = node.target.to_s
+            return node unless target.start_with?("section-")
+
+            id = target.delete_prefix("section-")
+            resolved = reference_label(id, node.content)
+            if suppress_link?(id)
+              ::Ceradoc::CoreModel::TextContent.new(
+                text: plain_reference_text(resolved, id),
+              )
+            else
+              node.content = resolved if resolved != node.content
+              node
+            end
+          end
+
+          def reference_markup(id, label, anchored)
+            resolved = reference_label(id, label)
+            if suppress_link?(id, anchored)
+              plain_reference_text(resolved, id)
+            else
+              target = "section-#{id}"
+              if resolved.to_s.strip.empty?
+                "<<#{target}>>"
+              else
+                "<<#{target},#{resolved}>>"
+              end
+            end
+          end
+
+          def suppress_link?(id, anchored = @anchor_ids || [])
+            @inventory.key?(id) && !anchored.include?("section-#{id}") &&
+              !@anchorable.include?(id)
+          end
+
+          def reference_label(id, label)
+            name = @inventory[id]
+            if name && (label.to_s.strip.empty? || label == id)
+              name
+            else
+              label
+            end
+          end
+
+          def plain_reference_text(label, id)
+            label.to_s.strip.empty? ? id : label
           end
 
           def transform_children(node)

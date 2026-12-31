@@ -96,4 +96,67 @@ RSpec.describe Metanorma::Plugin::Lutaml::Model::EntityReference do
     walk.call(core)
     expect(targets).to eq(%w[section-EAPK_1 section-EAPK_1])
   end
+
+  context "with a model anchor inventory" do
+    before do
+      document.attributes["lutaml_model_anchors"] = {
+        "EAID_known" => "Known",
+        "EAID_attr" => nil,
+      }
+      document.attributes["lutaml_model_anchorable"] = ["EAID_known"]
+    end
+
+    it "keeps declared model links and degrades never-defined ids" do
+      core = Ceradoc::AsciiDoc.parse_to_core(<<~ADOC)
+        = Doc
+
+        [[section-EAID_rendered]]
+        == Rendered
+
+        See <<section-EAID_known,Known>>, <<section-EAID_attr,CharacterString>> and <<section-EAID_rendered,Rendered>>.
+      ADOC
+      expander.expand(core)
+
+      targets = []
+      texts = []
+      walk = lambda do |node|
+        if node.is_a?(Ceradoc::CoreModel::CrossReferenceElement)
+          targets << node.target
+        elsif node.is_a?(Ceradoc::CoreModel::TextContent)
+          texts << node.text
+        elsif node.is_a?(Ceradoc::CoreModel::StructuralElement) ||
+              node.is_a?(Ceradoc::CoreModel::ChildrenContent) ||
+              node.is_a?(Ceradoc::CoreModel::Term)
+          Array(node.children).each(&walk)
+        end
+      end
+      walk.call(core)
+
+      expect(targets).to eq(%w[section-EAID_known section-EAID_rendered])
+      expect(texts.join).to include("CharacterString")
+    end
+
+    it "degrades the same references in source text, sparing literals" do
+      source = <<~ADOC
+        [[section-EAID_rendered]]
+        == Rendered
+
+        See <<section-EAID_known,Known>>, <<section-EAID_attr,CharacterString>>
+        and <<section-EAID_rendered,Rendered>>, \\<<section-EAID_attr,Literal>>.
+
+        [source]
+        ----
+        <<section-EAID_attr,Code>>
+        ----
+      ADOC
+      expanded = expander.expand_source(source)
+
+      expect(expanded).to include("<<section-EAID_known,Known>>")
+      expect(expanded).to include("<<section-EAID_rendered,Rendered>>")
+      expect(expanded).not_to include("<<section-EAID_attr,CharacterString>>")
+      expect(expanded).to include("CharacterString")
+      expect(expanded).to include("\\<<section-EAID_attr,Literal>>")
+      expect(expanded).to include("<<section-EAID_attr,Code>>")
+    end
+  end
 end

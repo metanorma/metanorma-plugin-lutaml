@@ -141,16 +141,18 @@ def expand_model_frontend(input, attributes = {})
   expanded = Metanorma::Plugin::Lutaml::Model::Source
     .new(document).process(inline_includes(input))
   if block_macro?(expanded)
-    return Metanorma::Plugin::Lutaml::Model::BlockMacro
+    expanded = Metanorma::Plugin::Lutaml::Model::BlockMacro
       .expand_text(document, expanded)
   end
-  return expanded unless inline_macro?(expanded)
-
-  core = Ceradoc::AsciiDoc.parse_to_core(expanded)
-  Metanorma::Plugin::Lutaml::Model::EntityReference.new(document).expand(core)
-  serialized = Ceradoc::AsciiDoc.serialize(core)
-    .lines.reject { |line| AUTO_SECTION_ANCHOR.match?(line) }.join
-  restore_header(expanded, serialized)
+  if inline_macro?(expanded)
+    core = Ceradoc::AsciiDoc.parse_to_core(expanded)
+    Metanorma::Plugin::Lutaml::Model::EntityReference.new(document).expand(core)
+    serialized = Ceradoc::AsciiDoc.serialize(core)
+      .lines.reject { |line| AUTO_SECTION_ANCHOR.match?(line) }.join
+    return restore_header(expanded, serialized)
+  end
+  Metanorma::Plugin::Lutaml::Model::EntityReference.new(document)
+    .expand_source(expanded)
 end
 
 # Ceradoc's serializer collapses the document attribute entries onto the
@@ -215,10 +217,14 @@ def metanorma_convert(input, attributes = {})
 end
 
 def metanorma_process(input, attributes = {})
-  Metanorma::Input::Document.new.process(
-    expand_model_frontend(input, attributes), "test.adoc", :standoc,
-    type: :standoc
-  )
+  expanded = expand_model_frontend(input, attributes)
+  if defined?(Metanorma::Input::Document)
+    Metanorma::Input::Document.new.process(
+      expanded, "test.adoc", :standoc, type: :standoc
+    )
+  else
+    Metanorma::Input::Asciidoc.new.process(expanded, "test.adoc", :standoc)
+  end
 end
 
 def fixtures_path(path)

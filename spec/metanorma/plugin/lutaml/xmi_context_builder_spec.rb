@@ -40,7 +40,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiContextBuilder do
 
   it "preserves an explicit override to an absent internal model anchor" do
     expect(render_override("section-hidden"))
-      .to include("<<section-hidden,Hidden>>")
+      .to include("<<#section-hidden,Hidden>>")
   end
 
   it "preserves internal anchors containing dots" do
@@ -61,8 +61,8 @@ RSpec.describe Metanorma::Plugin::Lutaml::XmiContextBuilder do
   it "keeps overrides local to each macro's Liquid context" do
     source = [render_override("section-first"),
               render_override("section-second")].join("\n\n")
-    expect(source).to include("<<section-first,Hidden>>")
-    expect(source).to include("<<section-second,Hidden>>")
+    expect(source).to include("<<#section-first,Hidden>>")
+    expect(source).to include("<<#section-second,Hidden>>")
   end
 
   it "preserves disabled and non-string mapping values" do
