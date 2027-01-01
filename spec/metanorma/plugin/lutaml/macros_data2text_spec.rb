@@ -1,7 +1,7 @@
 require "spec_helper"
 require_relative "../../../../lib/metanorma/plugin/lutaml/data2_text_preprocessor"
 
-RSpec.describe Metanorma::Plugin::Lutaml::Data2TextPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::Data2TextPreprocessor do
   context "Multiple contexts (without any options)" do
     let(:example_json_file) { "example.json" }
     let(:example_content) do

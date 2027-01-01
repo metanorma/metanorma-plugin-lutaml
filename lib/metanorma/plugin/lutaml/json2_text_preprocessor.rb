@@ -3,7 +3,8 @@
 module Metanorma
   module Plugin
     module Lutaml
-      class Json2TextPreprocessor < BaseStructuredTextPreprocessor
+      module Model
+        class Json2TextPreprocessor < BaseStructuredTextPreprocessor
         include Content
 
         # search document for block `json2text`
@@ -35,7 +36,7 @@ module Metanorma
           super
           @config[:block_name] = "json2text"
         end
-        SealedExtensionConfig.seal!(self)
+      end
       end
     end
   end

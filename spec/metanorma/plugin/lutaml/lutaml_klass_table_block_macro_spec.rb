@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::BlockMacro do
   describe "#process" do
     building_inherited_properties = [
       {

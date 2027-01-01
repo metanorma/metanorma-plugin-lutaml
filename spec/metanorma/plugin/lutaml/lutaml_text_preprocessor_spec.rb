@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::LutamlPreprocessor do
   describe "#process" do
     let(:example_file) { fixtures_path("test_relative_includes_svgmap.exp") }
 

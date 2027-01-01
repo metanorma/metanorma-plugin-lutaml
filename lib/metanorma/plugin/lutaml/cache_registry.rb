@@ -11,11 +11,13 @@ module Metanorma
         end
 
         def self.xsd_cache
-          LutamlXsdPreprocessor.cache
+          require_relative "lutaml_xsd_preprocessor"
+          Model::LutamlXsdPreprocessor.cache
         end
 
         def self.jsonschema_cache
-          LutamlJsonschemaPreprocessor.cache
+          require_relative "lutaml_jsonschema_preprocessor"
+          Model::LutamlJsonschemaPreprocessor.cache
         end
 
         def self.clear_all

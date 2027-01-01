@@ -4,7 +4,7 @@ require_relative "../../../../lib/metanorma/plugin/lutaml/yaml2_text_preprocesso
 RSpec.describe Metanorma::Plugin::Lutaml::SourceExtractor do
   subject { described_class.new(document, input_lines) }
 
-  let(:document) { Asciidoctor::Document.new }
+  let(:document) { model_document }
   let(:input_lines) { "" }
 
   describe "#extract" do

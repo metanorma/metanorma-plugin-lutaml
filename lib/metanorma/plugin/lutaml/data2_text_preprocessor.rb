@@ -3,7 +3,8 @@
 module Metanorma
   module Plugin
     module Lutaml
-      class Data2TextPreprocessor < BaseStructuredTextPreprocessor
+      module Model
+        class Data2TextPreprocessor < BaseStructuredTextPreprocessor
         include Content
 
         # search document for block `data2text`
@@ -37,7 +38,7 @@ module Metanorma
           super
           @config[:block_name] = "data2text"
         end
-        SealedExtensionConfig.seal!(self)
+      end
       end
     end
   end

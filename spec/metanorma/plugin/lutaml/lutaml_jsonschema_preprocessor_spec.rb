@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlJsonschemaPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::LutamlJsonschemaPreprocessor do
   before do
     described_class.cache.clear
   end

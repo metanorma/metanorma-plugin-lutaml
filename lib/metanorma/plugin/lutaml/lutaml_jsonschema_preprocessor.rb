@@ -17,7 +17,8 @@ module Metanorma
       #            renders a Liquid template file with the schema as context
       #   Block:   [lutaml_jsonschema, path, context, options] .... ----
       #            renders the inline Liquid template with the schema
-      class LutamlJsonschemaPreprocessor < BasePreprocessor
+      module Model
+        class LutamlJsonschemaPreprocessor < BasePreprocessor
         # The parsed-schema store is per Ractor: a parsed schema set is
         # unshareable, so a worker keeps its own.
         class << self
@@ -141,7 +142,7 @@ module Metanorma
             ::Lutaml::Jsonschema::SchemaSet.load_from_files(full_path)
           end
         end
-        SealedExtensionConfig.seal!(self)
+      end
       end
     end
   end

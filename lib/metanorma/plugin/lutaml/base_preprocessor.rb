@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 require "liquid"
-require "asciidoctor"
-require "asciidoctor/reader"
 
 module Metanorma
   module Plugin
     module Lutaml
-      # Base preprocessor for LutaML format-specific preprocessors.
+      # Base class for the LutaML format-specific source preprocessors
+      # ({#render_text} expands their directive blocks in source text for
+      # the model front end).
       #
       # Subclasses must implement:
       #   - #lutaml_liquid?(line) — match the macro header line
@@ -19,14 +19,20 @@ module Metanorma
       #   - #update_repo(options, repo) — transform parsed repo before rendering
       #   - #template(lines) — parse Liquid template lines
       #   - #reorder_schemas(repo_liquid, options) — reorder/filter schemas
-      class BasePreprocessor < ::Asciidoctor::Extensions::Preprocessor
+      class BasePreprocessor
         include Utils
 
         FILE_SYSTEM_PATTERNS = ["%s.liquid", "_%s.liquid", "_%s.adoc"].freeze
 
-        def process(document, reader)
-          lines = Asciidoctor::PreprocessorNoIfdefsReader
-            .new(document, reader.lines).readlines
+        def initialize(config = {})
+          @config = {}.merge(config)
+        end
+
+        # Expands the directive blocks in +text+ for the model front end and
+        # returns the rewritten source text.
+        def render_text(document, text)
+          lines = text.to_s.lines(chomp: true)
+          apply_header_attributes(document, lines)
 
           # Attribute entries apply at parse, after preprocessing, so the
           # imagesdir the figure targets resolve against is read from the
@@ -39,16 +45,48 @@ module Metanorma
             document, input_lines
           )
 
-          result_content = process_input_lines(
-            document: document,
-            input_lines: input_lines,
-            express_indexes: express_indexes,
-          ).flat_map { |l| l.include?("\n") ? l.split("\n", -1) : l }
+          result_content = Utils.blank_whitespace_lines(
+            process_input_lines(
+              document: document,
+              input_lines: input_lines,
+              express_indexes: express_indexes,
+            ).flat_map { |l| l.include?("\n") ? l.split("\n", -1) : l },
+          )
 
-          Asciidoctor::PreprocessorNoIfdefsReader.new(document, result_content)
+          rendered = result_content.join("\n")
+          if text.to_s.end_with?("\n") && !rendered.empty? &&
+              !rendered.end_with?("\n")
+            rendered += "\n"
+          end
+          rendered
         end
 
         protected
+
+        # The document header attribute entries are consumed with the
+        # header; apply them to the document context so later stages (the
+        # XMI partial-load registry, the rendering code) read the
+        # document's attributes, as Asciidoctor's document does in the
+        # legacy path.
+        def apply_header_attributes(document, lines)
+          lines.each do |line|
+            break if line.empty?
+
+            match = /\A:(!?[A-Za-z0-9_][\w-]*!?):(?:[ \t]+(.*?))?\s*\z/
+              .match(line)
+            next unless match
+
+            name = match[1]
+            value = match[2].to_s.strip
+            if name.start_with?("!")
+              document.attributes.delete(name[1..])
+            elsif name.end_with?("!")
+              document.attributes.delete(name[0...-1])
+            else
+              document.attributes[name] = value
+            end
+          end
+        end
 
         def load_lutaml_file(_document, _file_path, _options)
           raise NotImplementedError,
@@ -118,12 +156,53 @@ module Metanorma
 
           render_liquid_template(
             document: document,
-            lines: extract_block_lines(input_lines, end_mark),
+            lines: expand_block_includes(
+              document, extract_block_lines(input_lines, end_mark)
+            ),
             index_names: index_names,
             context_name: context_name,
             options: options,
             indexes: express_indexes,
           )
+        end
+
+        # An AsciiDoc include directive in a directive block body pulls in
+        # the Liquid partial beside the file that carries the block. The
+        # legacy Asciidoctor reader expanded includes before the
+        # preprocessor read the block; in the model front end the hook
+        # sees the block body before include resolution.
+        BLOCK_INCLUDE_LINE = /\Ainclude::([^\[\s][^\[]*)\[[^\]]*\][ \t]*\z/.freeze
+        private_constant :BLOCK_INCLUDE_LINE
+
+        def expand_block_includes(document, lines, seen = {})
+          lines.flat_map do |line|
+            match = BLOCK_INCLUDE_LINE.match(line)
+            next [line] unless match
+
+            block_include_lines(document, match[1].strip, seen) || [line]
+          end
+        end
+
+        def block_include_lines(document, target, seen)
+          return if target.empty? || target.match?(/\{|\}/)
+
+          dir = block_include_dir(document)
+          return unless dir
+
+          full = File.expand_path(target, dir)
+          return if seen[full] || !File.file?(full)
+
+          seen[full] = true
+          content = File.read(full, encoding: "UTF-8")
+          expand_block_includes(document, content.lines(chomp: true), seen)
+        end
+
+        def block_include_dir(document)
+          return unless document.is_a?(
+            ::Metanorma::Plugin::Lutaml::Model::Document,
+          )
+
+          document.current_dir
         end
 
         def extract_block_lines(input_lines, end_mark)
@@ -226,7 +305,6 @@ module Metanorma
             .scan(/,\s*([^=]+?)=(\s*[^,]+)/)
             .to_h { |elem| elem.map(&:strip) }
         end
-        SealedExtensionConfig.seal!(self)
       end
     end
   end

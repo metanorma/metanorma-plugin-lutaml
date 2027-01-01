@@ -18,7 +18,8 @@ module Metanorma
       # `include_path`, so documents can override single partials. The
       # direct syntax renders the default `xsd_schema` template when no
       # template is given.
-      class LutamlXsdPreprocessor < BasePreprocessor
+      module Model
+        class LutamlXsdPreprocessor < BasePreprocessor
         DEFAULT_TEMPLATES_DIR = File.expand_path(
           "liquid_templates/xsd", __dir__
         ).freeze
@@ -162,7 +163,7 @@ module Metanorma
         def xsd_location(full_path, options)
           options["location"] || File.dirname(full_path)
         end
-        SealedExtensionConfig.seal!(self)
+      end
       end
     end
   end

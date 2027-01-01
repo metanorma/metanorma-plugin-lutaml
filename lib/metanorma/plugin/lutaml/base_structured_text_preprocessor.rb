@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
 require "liquid"
-require "asciidoctor"
-require "asciidoctor/reader"
 
 module Metanorma
   module Plugin
     module Lutaml
-      # Base class for processing structured data blocks(yaml, json)
-      class BaseStructuredTextPreprocessor <
-        ::Asciidoctor::Extensions::Preprocessor
+      # Base class for processing structured data blocks (yaml, json, data)
+      # for the model front end. Subclasses set their +block_name+ in
+      # +@config+; {#render_text} expands the directive blocks in source
+      # text.
+      class BaseStructuredTextPreprocessor
         include Utils
 
         BLOCK_START_REGEXP = /\{(.+?)\.\*,(.+),(.+)\}/
@@ -18,14 +18,25 @@ module Metanorma
         INCLUDE_PATH_OPTION = "include_path"
         TEMPLATE_OPTION = "template"
 
-        def process(document, reader)
-          r = Asciidoctor::PreprocessorNoIfdefsReader
-            .new(document, reader.lines)
-          input_lines = r.readlines
-          Metanorma::Plugin::Lutaml::SourceExtractor
-            .extract(document, input_lines)
-          result_content = processed_lines(document, input_lines.to_enum)
-          Asciidoctor::PreprocessorNoIfdefsReader.new(document, result_content)
+        attr_reader :config
+
+        def initialize(config = {})
+          @config = {}.merge(config)
+        end
+
+        # The model front end has source text, not an Asciidoctor document
+        # and reader: apply the same directive blocks to the text and return
+        # the rewritten source.
+        def render_text(document, text)
+          input_lines = text.to_s.lines(chomp: true)
+          result_content = Utils.blank_whitespace_lines(
+            render_lines(document, input_lines),
+          )
+          rendered = result_content.join("\n")
+          if text.to_s.end_with?("\n") && !rendered.empty?
+            rendered += "\n"
+          end
+          rendered
         end
 
         protected
@@ -39,6 +50,12 @@ module Metanorma
         end
 
         private
+
+        def render_lines(document, input_lines)
+          Metanorma::Plugin::Lutaml::SourceExtractor
+            .extract(document, input_lines)
+          processed_lines(document, input_lines.to_enum)
+        end
 
         def process_text_blocks(document, input_lines)
           line = input_lines.next
@@ -179,7 +196,6 @@ module Metanorma
           notify_render_errors(document, errors)
           render_result.split("\n")
         end
-        SealedExtensionConfig.seal!(self)
       end
     end
   end

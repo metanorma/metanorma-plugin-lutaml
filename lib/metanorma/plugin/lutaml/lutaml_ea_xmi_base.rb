@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require "asciidoctor"
-require "asciidoctor/reader"
-
 module Metanorma
   module Plugin
     module Lutaml
@@ -30,13 +27,6 @@ module Metanorma
           )?                   # End of optional group
           $                    # End of the pattern
         }x
-
-        def process(document, reader)
-          r = Asciidoctor::PreprocessorNoIfdefsReader.new document, reader.lines
-          input_lines = r.readlines.to_enum
-          Asciidoctor::PreprocessorNoIfdefsReader
-            .new(document, processed_lines(document, input_lines))
-        end
 
         private
 
@@ -100,14 +90,14 @@ module Metanorma
           )
         end
 
-        def get_xmi_path(parent, target, attrs)
-          return get_path_from_index(parent, attrs["index"]) if attrs["index"]
+        def get_xmi_path_for(document, target, attrs)
+          return get_path_from_index_for(document, attrs["index"]) if attrs["index"]
 
-          Utils.relative_file_path(parent.document, target)
+          Utils.relative_file_path(document, target)
         end
 
-        def get_path_from_index(parent, index_name) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-          lutaml_xmi_index = parent.document
+        def get_path_from_index_for(document, index_name) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+          lutaml_xmi_index = document
             .attributes["lutaml_xmi_index"][index_name]
 
           if lutaml_xmi_index.nil? || lutaml_xmi_index[:path].nil?
@@ -215,41 +205,6 @@ module Metanorma
           end
 
           block_lines
-        end
-
-        def collect_additional_context(document, input_lines, end_mark) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-          additional_context = Hash.new { |hash, key| hash[key] = [] }
-          additional_context["all_macros"] = []
-          block_lines = collect_block_lines(input_lines, end_mark)
-
-          processed_lines = process(
-            document,
-            ::Asciidoctor::PreprocessorReader.new(document, block_lines),
-          ).read_lines
-
-          block_document = ::Asciidoctor::Document
-            .new(processed_lines, {}).parse
-          block_document.blocks.each do |block|
-            next unless SUPPORTED_NESTED_MACRO.include?(
-              block.attributes["role"],
-            )
-
-            attrs = block.attributes
-            name = attrs.delete("role")
-            package = attrs.delete("package")
-            macro_keyword = [name, package].compact.join(";")
-            block_text = if block.lines.length.positive?
-                           block.lines.join("\n")
-                         else
-                           ""
-                         end
-            additional_context[macro_keyword]
-              .push({ "text" => block_text }.merge(attrs))
-            additional_context["all_macros"]
-              .push({ "text" => block_text,
-                      "type" => name, "package" => package }.merge(attrs))
-          end
-          additional_context
         end
       end
     end

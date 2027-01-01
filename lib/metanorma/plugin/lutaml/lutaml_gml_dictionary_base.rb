@@ -21,24 +21,41 @@ module Metanorma
           end
         end
 
-        def render(tmpl, parent, attrs, orig_gml_path)
-          GcBudget.gc_when_bloated!
-          dict = get_gml_dictionary(parent, orig_gml_path)
-          LiquidTemplateCache.prepare_for_render(tmpl)
-          tmpl.assigns[attrs["context"]] = GmlDictionaryDrop.new(dict)
-          rendered_tmpl = tmpl.render
-          block = create_open_block(parent, "", attrs)
-          parse_content(block, rendered_tmpl, attrs)
-        end
-
-        def get_gml_dictionary(parent, orig_gml_path)
+        def get_gml_dictionary_for(document, orig_gml_path)
           gml_path = Utils.relative_file_path(
-            parent.document, orig_gml_path
+            document, orig_gml_path
           )
 
           gml_dictionary_cache.fetch_or_store(gml_path) do
             ::Ogc::Gml::Dictionary.from_xml(xml_content(gml_path))
           end
+        end
+
+        def gml_dictionary_template(document, template_path)
+          if template_path.nil?
+            ::Metanorma::Util.log(
+              "[lutaml_gml_dictionary] Error: Template not found!", :error
+            )
+          end
+
+          rel_tmpl_path = Utils.relative_file_path(
+            document, template_path
+          )
+
+          LiquidTemplateCache.fetch_or_store_file(
+            rel_tmpl_path, owner: "#{self.class.name}#gml_dictionary_template"
+          ) { ::Liquid::Template.parse(File.read(rel_tmpl_path)) }
+        end
+
+        # Render the dictionary template body text for the model front end's
+        # block-macro expansion, which hands the rendered AsciiDoc to
+        # Ceradoc.
+        def render_gml_dictionary_text(tmpl, document, attrs, orig_gml_path)
+          GcBudget.gc_when_bloated!
+          dict = get_gml_dictionary_for(document, orig_gml_path)
+          LiquidTemplateCache.prepare_for_render(tmpl)
+          tmpl.assigns[attrs["context"]] = GmlDictionaryDrop.new(dict)
+          tmpl.render
         end
 
         def xml_content(filepath)

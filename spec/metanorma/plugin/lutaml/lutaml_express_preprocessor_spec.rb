@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe Metanorma::Plugin::Lutaml::LutamlPreprocessor do
+RSpec.describe Metanorma::Plugin::Lutaml::Model::LutamlPreprocessor do
   describe "#process" do
     context "when lutaml-express-index keyword used with yaml index file" do
       context "with macro: lutaml_express_liquid" do

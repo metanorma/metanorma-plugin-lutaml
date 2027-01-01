@@ -3,7 +3,8 @@
 module Metanorma
   module Plugin
     module Lutaml
-      class LutamlPreprocessor < BasePreprocessor
+      module Model
+        class LutamlPreprocessor < BasePreprocessor
         EXPRESS_PREPROCESSOR_REGEX = %r{
           ^                            # Start of line
           \[                           # Opening bracket
@@ -86,7 +87,7 @@ module Metanorma
             end
           end
         end
-        SealedExtensionConfig.seal!(self)
+      end
       end
     end
   end

@@ -6,7 +6,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::Utils do
       described_class
         .render_liquid_string(template_string: template_string,
                               contexts: contexts,
-                              document: Asciidoctor::Document.new)
+                              document: model_document)
     end
 
     context "when `interpolate` filter used" do
@@ -30,9 +30,7 @@ RSpec.describe Metanorma::Plugin::Lutaml::Utils do
 
     context "when the document carries a docfile (metanorma#627)" do
       let(:document) do
-        doc = Asciidoctor::Document.new
-        doc.attributes["docfile"] = "/repo/documents/iso/document.adoc"
-        doc
+        model_document("docfile" => "/repo/documents/iso/document.adoc")
       end
 
       let(:call) do

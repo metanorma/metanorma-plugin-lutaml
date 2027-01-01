@@ -2,6 +2,9 @@
 
 require "liquid"
 
+require_relative "model/document"
+require_relative "xmi_model_inventory"
+
 require "metanorma/plugin/lutaml/gc_budget"
 
 module Metanorma
@@ -43,13 +46,17 @@ module Metanorma
           Utils.notify_render_errors(document, errors)
           additional_context = contexts.fetch("context")
             .fetch("additional_context", {})
-          XmiModelReference.register(
-            document, additional_context["model_anchors"] || {}
-          )
-          XmiModelReference.register_anchorable(
-            document, additional_context["model_anchorable"] || []
-          )
+          register_document_model_anchors(document, additional_context)
           render_result.split("\n")
+        end
+
+        # Record the model reference inventory for the document on the
+        # document attributes, without an Asciidoctor extension.
+        def register_document_model_anchors(document, additional_context)
+          anchors = additional_context["model_anchors"] || {}
+          anchorable = additional_context["model_anchorable"] || []
+          XmiModelInventory.register(document, anchors)
+          XmiModelInventory.register_anchorable(document, anchorable)
         end
 
         def template_path(document, tmpl_path)
@@ -72,13 +79,16 @@ module Metanorma
           LIQUID
         end
 
-        def render_table(context, context_name, parent, attrs) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+        # Render the table body text for a klass/enum table macro. Shared by
+        # the model front end's block-macro expansion, which hands the
+        # rendered AsciiDoc to Ceradoc.
+        def render_table_content(document, context, context_name, attrs)
           table_tmpl = LiquidTemplateCache.prepare_for_render(
-            get_template(parent.document, attrs),
+            get_template(document, attrs),
           )
           table_tmpl.assigns[context_name] = context
           table_tmpl.assigns["labels"] = TemplateI18n.labels_for(
-            document: parent.document,
+            document: document,
             language: attrs["language"],
             i18n_file: attrs["i18n_file"],
           )
@@ -86,11 +96,11 @@ module Metanorma
           if attrs["external_data"]
             data_array = attrs["external_data"].split(";")
             data_array.each do |data_item|
-              context_name, external_data_path = data_item.split(":")
+              external_name, external_data_path = data_item.split(":")
               external_data = content_from_file(
-                parent.document, external_data_path.strip
+                document, external_data_path.strip
               )
-              table_tmpl.assigns[context_name.strip] = external_data
+              table_tmpl.assigns[external_name.strip] = external_data
             end
           end
 
@@ -98,8 +108,7 @@ module Metanorma
           # The asciidoctor ingestion of a rendered table transiently
           # dwarfs its input; collect the liquid phase's garbage first.
           GcBudget.gc_when_bloated!
-          block = create_open_block(parent, "", attrs)
-          parse_content(block, rendered_table, attrs)
+          rendered_table
         end
 
         def get_template(document, attrs)

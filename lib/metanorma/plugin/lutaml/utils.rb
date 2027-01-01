@@ -36,6 +36,13 @@ module Metanorma
           ::Liquid::Context.prepend(LiquidErrorCapturer)
         end
 
+        # Document-scoped cache of the `:lutaml-express-index:` indices the
+        # header declares, keyed by index name. The model front end
+        # preprocesses the document and each included file as separate
+        # source texts with one shared document context; the index the
+        # header declares serves the included files' blocks as well.
+        EXPRESS_INDEXES_ATTRIBUTE = "lutaml_express_indexes"
+
         LUTAML_EXP_IDX_TAG = %r{
           ^:lutaml-express-index: # Start of the pattern
           (?<index_name>.+?)      # Capture index name
@@ -115,6 +122,14 @@ module Metanorma
 
           base = { "docfile_directory" => File.dirname(docfile) }
           contexts.is_a?(Hash) ? base.merge(contexts) : contexts
+        end
+
+        # Whitespace-only lines in rendered template output are blank
+        # lines in AsciiDoc; Ceradoc's parser attaches a block anchor to
+        # the heading that follows an empty line, but not to one that
+        # follows a spaces-only line. Normalize them to empty lines.
+        def blank_whitespace_lines(lines)
+          lines.map { |line| line.strip.empty? ? "" : line }
         end
 
         # The Liquid environment every render parses with. It is built
@@ -303,42 +318,59 @@ module Metanorma
           parse_express_files(file_paths)
         end
 
-        def parse_document_express_indexes(document, input_lines) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          express_indexes = {}
+        def parse_document_express_indexes(document, input_lines)
+          express_indexes = express_index_table(document)
+          scan_express_index_declarations(express_indexes, input_lines)
+        ensure
+          input_lines.rewind
+        end
+
+        def scan_express_index_declarations(express_indexes, input_lines)
           loop do
             line = input_lines.next
 
             # Finished parsing document attributes
             break if line.empty?
 
-            match = line.match(LUTAML_EXP_IDX_TAG)
-            next unless match
+            declaration = express_index_declaration(line)
+            next unless declaration
 
-            name = match[:index_name]&.strip
-            path = match[:index_path]&.strip
-            cache = match[:cache_path]&.strip
-
-            unless name && path
-              raise StandardError.new("No name and path set in " \
-                                      "`:lutaml-express-index:` attribute.")
-            end
-
-            lutaml_expressir_model = load_express_repositories(
-              path: path,
-              cache_path: cache,
-              document: document,
+            express_indexes.declare(
+              declaration[:name],
+              path: declaration[:path],
+              cache: declaration[:cache],
             )
-
-            if lutaml_expressir_model
-              express_indexes[name] = { model: lutaml_expressir_model }
-            end
           end
 
           express_indexes
         rescue StopIteration
           express_indexes
-        ensure
-          input_lines.rewind
+        end
+
+        def express_index_declaration(line)
+          match = line.match(LUTAML_EXP_IDX_TAG)
+          return unless match
+
+          name = match[:index_name]&.strip
+          path = match[:index_path]&.strip
+          unless name && path
+            raise StandardError.new("No name and path set in " \
+                                    "`:lutaml-express-index:` attribute.")
+          end
+
+          { name: name, path: path, cache: match[:cache_path]&.strip }
+        end
+
+        # The document's express index table, shared across the document
+        # and its included source texts. A plain hash already stored on
+        # the attribute is kept as the table's entries.
+        def express_index_table(document)
+          existing = document.attributes[EXPRESS_INDEXES_ATTRIBUTE]
+          return existing if existing.is_a?(ExpressIndexTable)
+
+          ExpressIndexTable.new(document, entries: existing).tap do |table|
+            document.attributes[EXPRESS_INDEXES_ATTRIBUTE] = table
+          end
         end
       end
     end

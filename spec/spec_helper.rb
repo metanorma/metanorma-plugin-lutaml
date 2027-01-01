@@ -1,35 +1,7 @@
 require "bundler/setup"
-require "asciidoctor"
 require "moxml"
 require_relative "../lib/metanorma-plugin-lutaml"
 require "rspec-html-matchers"
-
-# Register lutaml blocks as first preprocessors in line in order
-# to test properly with metanorma-standoc
-Asciidoctor::Extensions.register do
-  inline_macro Metanorma::Plugin::Lutaml::LutamlTableInlineMacro, :lutaml_table
-  inline_macro Metanorma::Plugin::Lutaml::LutamlFigureInlineMacro,
-               :lutaml_figure
-  preprocessor Metanorma::Plugin::Lutaml::LutamlUmlDatamodelDescriptionPreprocessor # rubocop:disable Layout/LineLength
-  preprocessor Metanorma::Plugin::Lutaml::LutamlEaXmiPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::Json2TextPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::Yaml2TextPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::Data2TextPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::LutamlDataPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::LutamlPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::LutamlXmiUmlPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::LutamlXsdPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::LutamlJsonschemaPreprocessor
-  preprocessor Metanorma::Plugin::Lutaml::LutamlEaUmlPreprocessor
-
-  block_macro Metanorma::Plugin::Lutaml::LutamlDiagramBlockMacro
-  block Metanorma::Plugin::Lutaml::LutamlDiagramBlock
-  block_macro Metanorma::Plugin::Lutaml::LutamlEaDiagramBlockMacro
-  block_macro Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlockMacro
-  block Metanorma::Plugin::Lutaml::LutamlGmlDictionaryBlock
-  block_macro Metanorma::Plugin::Lutaml::LutamlKlassTableBlockMacro
-  block_macro Metanorma::Plugin::Lutaml::LutamlEnumTableBlockMacro
-end
 
 require "tempfile"
 require "rspec/matchers"
@@ -39,6 +11,13 @@ require "metanorma/standoc/version"
 require "metanorma-standoc"
 require "xml-c14n"
 require "canon"
+require "ceradoc"
+require "ceradoc/asciidoc"
+
+require_relative "../lib/metanorma/plugin/lutaml/model/document"
+require_relative "../lib/metanorma/plugin/lutaml/model/source"
+require_relative "../lib/metanorma/plugin/lutaml/model/block_macro"
+require_relative "../lib/metanorma/plugin/lutaml/model/entity_reference"
 
 Canon::Config.configure do |config|
   config.profile = :metanorma
@@ -141,18 +120,111 @@ def xml_string_content(xml)
   )
 end
 
-def metanorma_convert(input)
-  Asciidoctor.convert(input, backend: :standoc, header_footer: true,
-                             agree_to_terms: true, to_file: false, safe: :safe,
-                             attributes: ["nodoc", "stem", "xrefstyle=short",
-                                          "docfile=test.adoc",
-                                          "output_dir="])
+# The document context the plugin's model front end reads: the working
+# directory is the document directory (docfile "test.adoc").
+def model_document(attributes = {})
+  document = Metanorma::Plugin::Lutaml::Model::Document.new(
+    base_dir: Dir.pwd, docfile: File.join(Dir.pwd, "test.adoc"),
+  )
+  attributes.each do |name, value|
+    document.attributes[name.to_s] = value.to_s
+  end
+  document
 end
 
-def metanorma_process(input)
-  Metanorma::Input::Asciidoc
-    .new
-    .process(input, "test.adoc", :standoc)
+# Runs +input+ through the plugin's model front end: source preprocessing
+# (the line preprocessors), the block macros expanded at source level and
+# the inline entity references expanded in the CoreModel, and returns the
+# expanded AsciiDoc text.
+def expand_model_frontend(input, attributes = {})
+  document = model_document(attributes)
+  expanded = Metanorma::Plugin::Lutaml::Model::Source
+    .new(document).process(inline_includes(input))
+  if block_macro?(expanded)
+    expanded = Metanorma::Plugin::Lutaml::Model::BlockMacro
+      .expand_text(document, expanded)
+  end
+  if inline_macro?(expanded)
+    core = Ceradoc::AsciiDoc.parse_to_core(expanded)
+    Metanorma::Plugin::Lutaml::Model::EntityReference.new(document).expand(core)
+    serialized = Ceradoc::AsciiDoc.serialize(core)
+      .lines.reject { |line| AUTO_SECTION_ANCHOR.match?(line) }.join
+    return restore_header(expanded, serialized)
+  end
+  Metanorma::Plugin::Lutaml::Model::EntityReference.new(document)
+    .expand_source(expanded)
+end
+
+# Ceradoc's serializer collapses the document attribute entries onto the
+# author line; the source's header carries them one per line (the
+# `:novalid:` and `:docfile:` attributes among them), so put the original
+# header back before the serialized body.
+def restore_header(original, serialized)
+  return serialized unless original.lines.first.to_s.start_with?("= ")
+
+  original_header = original.split("\n\n", 2).first
+  serialized_body = serialized.split("\n\n", 2)[1]
+  return serialized unless serialized_body
+
+  "#{original_header}\n\n#{serialized_body}"
+end
+
+# The Asciidoctor preprocessor reader resolves include:: directives while
+# preprocessing, so the preprocessors saw included content. Inline them here
+# before the model front end's source preprocessing runs.
+def inline_includes(text, dir = Dir.pwd, seen = [])
+  text.each_line.map do |line|
+    match = /\Ainclude::([^\[]+)\[\]\s*\z/.match(line)
+    next line unless match
+
+    path = File.expand_path(match[1], dir)
+    next line if !File.file?(path) || seen.include?(path)
+
+    inline_includes(File.read(path), File.dirname(path), seen + [path])
+  end.join
+end
+
+# The block macros expand at source level; the inline macros expand in
+# the parsed CoreModel.
+def block_macro?(text)
+  %w[
+    lutaml_klass_table:: lutaml_enum_table:: lutaml_gml_dictionary::
+  ].any? { |macro| text.include?(macro) }
+end
+
+def inline_macro?(text)
+  %w[lutaml_table:: lutaml_figure::].any? { |macro| text.include?(macro) }
+end
+
+# Ceradoc's serializer emits the auto-generated section anchors its
+# parser assigns (leading underscore); the legacy Asciidoctor input path
+# did not carry them as explicit anchors.
+AUTO_SECTION_ANCHOR = /^\[\[_[^\]\s]+\]\]\s*$/
+
+def metanorma_convert(input, attributes = {})
+  Asciidoctor.convert(expand_model_frontend(input, attributes),
+                      backend: :standoc,
+                      header_footer: true,
+                      agree_to_terms: true,
+                      to_file: false,
+                      safe: :safe,
+                      attributes: [
+                        "nodoc", "stem",
+                        "xrefstyle=short",
+                        "docfile=test.adoc",
+                        "output_dir="
+                      ])
+end
+
+def metanorma_process(input, attributes = {})
+  expanded = expand_model_frontend(input, attributes)
+  if defined?(Metanorma::Input::Document)
+    Metanorma::Input::Document.new.process(
+      expanded, "test.adoc", :standoc, type: :standoc
+    )
+  else
+    Metanorma::Input::Asciidoc.new.process(expanded, "test.adoc", :standoc)
+  end
 end
 
 def fixtures_path(path)
