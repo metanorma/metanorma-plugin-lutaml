@@ -67,9 +67,9 @@ RSpec.describe "Metanorma::Plugin::Lutaml::Model front end includes" do
            )).to eq(["a", "", "", "b"])
   end
 
-  it "tolerates another hook's document in the shared source context" do
+  it "ignores another hook's document object in the shared source context" do
     Dir.mktmpdir do |dir|
-      foreign = Struct.new(:attributes, :base_dir).new({}, dir)
+      foreign = Object.new
       attributes = { "lutaml_model_document" => foreign }
       text = "= Document title\n\nHeader.\n"
 

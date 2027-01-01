@@ -35,13 +35,14 @@ module Metanorma
             return text unless context
 
             ensure_model_document!
+            existing = context.attributes[CONTEXT_ATTRIBUTE]
+            # Another plugin hook owns the shared document context: its own
+            # preprocessing pipeline runs the source, so this hook stays
+            # out of its way.
+            return text if existing && !existing.is_a?(Model::Document)
+
             document = document_for(context)
-            # Another plugin hook may own the shared document context (its
-            # document class does not carry the source directory); only our
-            # own model document takes the current source directory.
-            if document.is_a?(Model::Document)
-              document.current_dir = context.current_dir
-            end
+            document.current_dir = context.current_dir
             source_preprocessor.new(document).process(text)
           end
 
@@ -56,8 +57,9 @@ module Metanorma
             context = source_context
             return model unless context
 
+            ensure_model_document!
             document = context.attributes[CONTEXT_ATTRIBUTE]
-            return model unless document
+            return model unless document.is_a?(Model::Document)
 
             ensure_plugin_loaded!
             require_relative "model/block_macro"
