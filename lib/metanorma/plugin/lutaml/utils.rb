@@ -36,6 +36,13 @@ module Metanorma
           ::Liquid::Context.prepend(LiquidErrorCapturer)
         end
 
+        # Document-scoped cache of the `:lutaml-express-index:` indices the
+        # header declares, keyed by index name. The model front end
+        # preprocesses the document and each included file as separate
+        # source texts with one shared document context; the index the
+        # header declares serves the included files' blocks as well.
+        EXPRESS_INDEXES_ATTRIBUTE = "lutaml_express_indexes"
+
         LUTAML_EXP_IDX_TAG = %r{
           ^:lutaml-express-index: # Start of the pattern
           (?<index_name>.+?)      # Capture index name
@@ -115,6 +122,14 @@ module Metanorma
 
           base = { "docfile_directory" => File.dirname(docfile) }
           contexts.is_a?(Hash) ? base.merge(contexts) : contexts
+        end
+
+        # Whitespace-only lines in rendered template output are blank
+        # lines in AsciiDoc; Ceradoc's parser attaches a block anchor to
+        # the heading that follows an empty line, but not to one that
+        # follows a spaces-only line. Normalize them to empty lines.
+        def blank_whitespace_lines(lines)
+          lines.map { |line| line.strip.empty? ? "" : line }
         end
 
         # The Liquid environment every render parses with. It is built
@@ -304,7 +319,8 @@ module Metanorma
         end
 
         def parse_document_express_indexes(document, input_lines) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          express_indexes = {}
+          document.attributes[EXPRESS_INDEXES_ATTRIBUTE] ||= {}
+          express_indexes = document.attributes[EXPRESS_INDEXES_ATTRIBUTE]
           loop do
             line = input_lines.next
 

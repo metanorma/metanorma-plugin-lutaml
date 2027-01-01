@@ -21,6 +21,11 @@ module Metanorma
           end
 
           attr_reader :attributes, :base_dir
+          # The directory of the source file currently being preprocessed:
+          # the document's own directory at the top level, and the
+          # including file's directory for an included file (the model
+          # hook sets it from the source context on every call).
+          attr_accessor :current_dir
 
           def initialize(base_dir:, docfile: nil)
             @base_dir = base_dir && File.expand_path(base_dir)
@@ -28,6 +33,8 @@ module Metanorma
             path = docfile || default_docfile
             @attributes["docfile"] = File.expand_path(path) if path
             @attributes["docdir"] = @base_dir if @base_dir
+            @current_dir = @attributes["docfile"] ?
+              File.dirname(@attributes["docfile"]) : @base_dir
           end
 
           # The path resolver surface the plugin's Utils.relative_file_path

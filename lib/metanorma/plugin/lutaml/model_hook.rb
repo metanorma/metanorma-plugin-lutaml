@@ -35,6 +35,7 @@ module Metanorma
             return text unless context
 
             document = document_for(context)
+            document.current_dir = context.current_dir
             source_preprocessor.new(document).process(text)
           end
 

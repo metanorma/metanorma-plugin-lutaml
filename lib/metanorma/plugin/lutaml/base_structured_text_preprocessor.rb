@@ -29,7 +29,9 @@ module Metanorma
         # the rewritten source.
         def render_text(document, text)
           input_lines = text.to_s.lines(chomp: true)
-          result_content = render_lines(document, input_lines)
+          result_content = Utils.blank_whitespace_lines(
+            render_lines(document, input_lines),
+          )
           rendered = result_content.join("\n")
           if text.to_s.end_with?("\n") && !rendered.empty?
             rendered += "\n"

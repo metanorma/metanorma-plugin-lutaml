@@ -45,11 +45,13 @@ module Metanorma
             document, input_lines
           )
 
-          result_content = process_input_lines(
-            document: document,
-            input_lines: input_lines,
-            express_indexes: express_indexes,
-          ).flat_map { |l| l.include?("\n") ? l.split("\n", -1) : l }
+          result_content = Utils.blank_whitespace_lines(
+            process_input_lines(
+              document: document,
+              input_lines: input_lines,
+              express_indexes: express_indexes,
+            ).flat_map { |l| l.include?("\n") ? l.split("\n", -1) : l },
+          )
 
           rendered = result_content.join("\n")
           if text.to_s.end_with?("\n") && !rendered.empty? &&
@@ -154,12 +156,53 @@ module Metanorma
 
           render_liquid_template(
             document: document,
-            lines: extract_block_lines(input_lines, end_mark),
+            lines: expand_block_includes(
+              document, extract_block_lines(input_lines, end_mark)
+            ),
             index_names: index_names,
             context_name: context_name,
             options: options,
             indexes: express_indexes,
           )
+        end
+
+        # An AsciiDoc include directive in a directive block body pulls in
+        # the Liquid partial beside the file that carries the block. The
+        # legacy Asciidoctor reader expanded includes before the
+        # preprocessor read the block; in the model front end the hook
+        # sees the block body before include resolution.
+        BLOCK_INCLUDE_LINE = /\Ainclude::([^\[\s][^\[]*)\[[^\]]*\][ \t]*\z/.freeze
+        private_constant :BLOCK_INCLUDE_LINE
+
+        def expand_block_includes(document, lines, seen = {})
+          lines.flat_map do |line|
+            match = BLOCK_INCLUDE_LINE.match(line)
+            next [line] unless match
+
+            block_include_lines(document, match[1].strip, seen) || [line]
+          end
+        end
+
+        def block_include_lines(document, target, seen)
+          return if target.empty? || target.match?(/\{|\}/)
+
+          dir = block_include_dir(document)
+          return unless dir
+
+          full = File.expand_path(target, dir)
+          return if seen[full] || !File.file?(full)
+
+          seen[full] = true
+          content = File.read(full, encoding: "UTF-8")
+          expand_block_includes(document, content.lines(chomp: true), seen)
+        end
+
+        def block_include_dir(document)
+          return unless document.is_a?(
+            ::Metanorma::Plugin::Lutaml::Model::Document,
+          )
+
+          document.current_dir
         end
 
         def extract_block_lines(input_lines, end_mark)
