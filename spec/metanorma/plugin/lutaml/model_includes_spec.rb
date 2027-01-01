@@ -61,6 +61,40 @@ RSpec.describe "Metanorma::Plugin::Lutaml::Model front end includes" do
     end
   end
 
+  it "does not load a declared index when the source has no directive" do
+    Dir.mktmpdir do |dir|
+      missing_index = File.join(dir, "missing_index.yaml")
+      document = model_document
+      document.current_dir = dir
+      text = "= Document title\n" \
+             ":lutaml-express-index: express_index; #{missing_index}\n\n" \
+             "Body.\n"
+
+      expect { preprocess(document, text) }.not_to raise_error
+      expect(preprocess(document, text)).to include("Body.")
+    end
+  end
+
+  it "loads the declared express index when a directive block requests it" do
+    Dir.mktmpdir do |dir|
+      document = model_document
+      document.current_dir = dir
+      text = <<~ADOC
+        = Document title
+        :lutaml-express-index: express_index; #{index}
+
+        [lutaml_express_liquid,express_index,context]
+        ----
+        #{template}
+        ----
+      ADOC
+
+      out = preprocess(document, text)
+
+      expect(out).to include("Activity_method_assignment_arm")
+    end
+  end
+
   it "normalizes whitespace-only rendered lines to empty lines" do
     expect(Metanorma::Plugin::Lutaml::Utils.blank_whitespace_lines(
              ["a", "  ", "\t", "b"],

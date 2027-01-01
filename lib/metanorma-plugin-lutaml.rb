@@ -19,6 +19,8 @@ module Metanorma
       autoload :Content, "metanorma/plugin/lutaml/content"
       autoload :DataProviders, "metanorma/plugin/lutaml/data_providers"
       autoload :EaSourceDocument, "metanorma/plugin/lutaml/ea_source_document"
+      autoload :ExpressIndexTable,
+               "metanorma/plugin/lutaml/express_index_table"
       autoload :ExpressRemarkAdapter,
                "metanorma/plugin/lutaml/express_remark_adapter"
       autoload :ExpressRemarkFigures,

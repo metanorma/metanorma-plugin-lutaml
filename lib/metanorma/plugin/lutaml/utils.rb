@@ -318,43 +318,59 @@ module Metanorma
           parse_express_files(file_paths)
         end
 
-        def parse_document_express_indexes(document, input_lines) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          document.attributes[EXPRESS_INDEXES_ATTRIBUTE] ||= {}
-          express_indexes = document.attributes[EXPRESS_INDEXES_ATTRIBUTE]
+        def parse_document_express_indexes(document, input_lines)
+          express_indexes = express_index_table(document)
+          scan_express_index_declarations(express_indexes, input_lines)
+        ensure
+          input_lines.rewind
+        end
+
+        def scan_express_index_declarations(express_indexes, input_lines)
           loop do
             line = input_lines.next
 
             # Finished parsing document attributes
             break if line.empty?
 
-            match = line.match(LUTAML_EXP_IDX_TAG)
-            next unless match
+            declaration = express_index_declaration(line)
+            next unless declaration
 
-            name = match[:index_name]&.strip
-            path = match[:index_path]&.strip
-            cache = match[:cache_path]&.strip
-
-            unless name && path
-              raise StandardError.new("No name and path set in " \
-                                      "`:lutaml-express-index:` attribute.")
-            end
-
-            lutaml_expressir_model = load_express_repositories(
-              path: path,
-              cache_path: cache,
-              document: document,
+            express_indexes.declare(
+              declaration[:name],
+              path: declaration[:path],
+              cache: declaration[:cache],
             )
-
-            if lutaml_expressir_model
-              express_indexes[name] = { model: lutaml_expressir_model }
-            end
           end
 
           express_indexes
         rescue StopIteration
           express_indexes
-        ensure
-          input_lines.rewind
+        end
+
+        def express_index_declaration(line)
+          match = line.match(LUTAML_EXP_IDX_TAG)
+          return unless match
+
+          name = match[:index_name]&.strip
+          path = match[:index_path]&.strip
+          unless name && path
+            raise StandardError.new("No name and path set in " \
+                                    "`:lutaml-express-index:` attribute.")
+          end
+
+          { name: name, path: path, cache: match[:cache_path]&.strip }
+        end
+
+        # The document's express index table, shared across the document
+        # and its included source texts. A plain hash already stored on
+        # the attribute is kept as the table's entries.
+        def express_index_table(document)
+          existing = document.attributes[EXPRESS_INDEXES_ATTRIBUTE]
+          return existing if existing.is_a?(ExpressIndexTable)
+
+          ExpressIndexTable.new(document, entries: existing).tap do |table|
+            document.attributes[EXPRESS_INDEXES_ATTRIBUTE] = table
+          end
         end
       end
     end
