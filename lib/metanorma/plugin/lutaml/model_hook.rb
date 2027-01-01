@@ -34,8 +34,14 @@ module Metanorma
             context = source_context
             return text unless context
 
+            ensure_model_document!
             document = document_for(context)
-            document.current_dir = context.current_dir
+            # Another plugin hook may own the shared document context (its
+            # document class does not carry the source directory); only our
+            # own model document takes the current source directory.
+            if document.is_a?(Model::Document)
+              document.current_dir = context.current_dir
+            end
             source_preprocessor.new(document).process(text)
           end
 
@@ -75,13 +81,19 @@ module Metanorma
 
           def document_for(context)
             context.attributes[CONTEXT_ATTRIBUTE] ||= begin
-              ensure_plugin_loaded!
-              require_relative "model/document"
+              ensure_model_document!
               Model::Document.new(
                 base_dir: context.base_dir,
                 docfile: context.docfile,
               )
             end
+          end
+
+          def ensure_model_document!
+            return if defined?(Model::Document)
+
+            ensure_plugin_loaded!
+            require_relative "model/document"
           end
 
           def ensure_plugin_loaded!

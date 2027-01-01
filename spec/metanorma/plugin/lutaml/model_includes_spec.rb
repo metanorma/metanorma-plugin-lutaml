@@ -66,4 +66,35 @@ RSpec.describe "Metanorma::Plugin::Lutaml::Model front end includes" do
              ["a", "  ", "\t", "b"],
            )).to eq(["a", "", "", "b"])
   end
+
+  it "tolerates another hook's document in the shared source context" do
+    Dir.mktmpdir do |dir|
+      foreign = Struct.new(:attributes, :base_dir).new({}, dir)
+      attributes = { "lutaml_model_document" => foreign }
+      text = "= Document title\n\nHeader.\n"
+
+      out = Metanorma::Document::Builder::Source.with_document_context(
+        base_dir: dir, docfile: File.join(dir, "document.adoc"),
+        attributes: attributes,
+      ) { Metanorma::Plugin::Lutaml::ModelHook.call(text, :asciidoc) }
+
+      expect(out).to eq(text)
+      expect(attributes["lutaml_model_document"]).to equal(foreign)
+    end
+  end
+
+  it "sets the current source directory on its own model document" do
+    Dir.mktmpdir do |dir|
+      attributes = {}
+
+      Metanorma::Document::Builder::Source.with_document_context(
+        base_dir: dir, docfile: File.join(dir, "document.adoc"),
+        attributes: attributes,
+      ) { Metanorma::Plugin::Lutaml::ModelHook.call("= Title\n\nBody.\n", :asciidoc) }
+
+      document = attributes["lutaml_model_document"]
+      expect(document).to be_a(Metanorma::Plugin::Lutaml::Model::Document)
+      expect(document.current_dir).to eq(File.expand_path(dir))
+    end
+  end
 end
