@@ -35,9 +35,9 @@ Gem::Specification.new do |spec|
   spec.add_dependency "liquid", "~> 5.14"
   spec.add_dependency "lutaml-graphviz"
   spec.add_dependency "lutaml-jsonschema", "~> 0.1", ">= 0.1.29"
-  spec.add_dependency "lutaml", "~> 0.12.48"
+  spec.add_dependency "lutaml", "~> 0.12"
   spec.add_dependency "lutaml-uml", "~> 1.0", ">= 1.0.4"
-  spec.add_dependency "moxml", "~> 0.6.55"
+  spec.add_dependency "moxml", "~> 0.7"
   spec.add_dependency "ogc-gml", "~> 1.1"
   spec.metadata["rubygems_mfa_required"] = "true"
 end
